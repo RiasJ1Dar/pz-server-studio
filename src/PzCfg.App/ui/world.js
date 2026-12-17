@@ -209,6 +209,10 @@ window.WorldView = (() => {
       el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: s.worldDir, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
       el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, title: t('worldSaveIntro'), onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') })));
     else box.append(el('span', { class: 'hint', text: t('worldNone') }));
+    // Mods on the server that get in each other's way on the map (the editor works it out)
+    if (s.conflicts?.length) box.append(el('div', { class: 'ws-conflicts' },
+      el('b', { text: '⚠ ' + t('worldConflicts', s.conflicts.length) }),
+      el('ul', {}, ...s.conflicts.map(c => el('li', { title: (c.mods ?? []).join(' ↔ ') + (c.at ? ' · ' + c.at.join(',') : ''), text: c.text || (c.mods ?? []).join(' ↔ ') })))));
     return box;
   }
 
@@ -317,10 +321,11 @@ window.WorldView = (() => {
       space);
   }
 
-  // The editor answers for old mods' spawns (api/mod_spawns) only once it runs: ask again when it says it is ready.
+  // The editor answers for old mods' spawns (api/mod_spawns) only once it runs: ask again when it says it is ready,
   window.addEventListener('message', e => {
     const d = e.data;
-    if (d && d.source === 'pzwe' && d.type === 'ready' && A.S.view === 'world' && W.state?.mods?.some(m => m.spawns.some(p => p.guess)))
+    // and the conflicts between the server's mods
+    if (d && d.source === 'pzwe' && d.type === 'ready' && A.S.view === 'world' && W.state)
       guard(() => load(true));
   });
 

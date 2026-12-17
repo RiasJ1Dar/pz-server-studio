@@ -98,6 +98,42 @@ public sealed partial class Bridge
         }
     }
 
+    /// <summary>The editor's last conflicts answer and what it was for (mods, their dates, the language).</summary>
+    private (string Key, JsonArray Conflicts)? _conflicts;
+
+    /// <summary>
+    /// Where the server's mods (Mods= order, world mods and others' map mods alike) get in each other's way on the map:
+    /// basements on top of each other, a house moved where another mod puts a basement, a cell two mods replace, a basement
+    /// in a cell another mod's map replaces. The embedded editor (0.5.2+, api/check_mods) works it out; empty without it.
+    /// </summary>
+    private JsonArray ModConflicts(IReadOnlyList<string> mods)
+    {
+        if (EditorHost is not { Running: true, Ready: { } ready } host || !Version.TryParse(ready.Version, out var v) || v < new Version(0, 5, 2)) return [];
+        var all = _ws.AllMods();
+        var dirs = mods.Select(id => all.FirstOrDefault(m => m.Id == id)?.Root).Where(d => d is not null && Directory.Exists(d)).Select(d => d!).ToList();
+        if (dirs.Count < 2) return [];
+        static DateTime Changed(string d) => new[] { d, Path.Combine(d, "42"), Path.Combine(d, "42", "worlded-reset.json") }
+            .Select(x => File.Exists(x) ? File.GetLastWriteTimeUtc(x) : Directory.Exists(x) ? Directory.GetLastWriteTimeUtc(x) : default).Max();
+        var key = _lang + "\n" + string.Join("\n", dirs.Select(d => d + "|" + Changed(d).Ticks));
+        if (_conflicts is { } c && c.Key == key) return (JsonArray)c.Conflicts.DeepClone();
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            // Bridge calls run on the thread pool (Task.Run in the dispatcher), so waiting here cannot deadlock.
+            var j = host.ApiAsync("check_mods", new JsonObject { ["dirs"] = new JsonArray(dirs.Select(d => (JsonNode)d).ToArray()) }, _lang, cts.Token)
+                .GetAwaiter().GetResult();
+            var list = new JsonArray((j?["conflicts"] as JsonArray ?? []).OfType<JsonObject>()
+                .Select(x => (JsonNode)new JsonObject { ["kind"] = x["kind"]?.DeepClone(), ["mods"] = x["mods"]?.DeepClone(), ["at"] = x["at"]?.DeepClone(), ["text"] = x["text"]?.DeepClone() })
+                .ToArray());
+            _conflicts = (key, list);
+            return (JsonArray)list.DeepClone();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            return [];
+        }
+    }
+
     private JsonObject WorldState(string server)
     {
         var cfg = _ws.Open(server);
@@ -153,6 +189,7 @@ public sealed partial class Bridge
             },
             ["profileMods"] = ProfileModsDir,
             ["mods"] = list,
+            ["conflicts"] = ModConflicts(mods),
             ["world"] = ServerWorld.Exists(cfg),
             ["worldDir"] = ServerWorld.SaveDir(cfg),
             ["backups"] = BackupsNode(WorldBackups.List(cfg.ProfileDir, cfg.Name)),
