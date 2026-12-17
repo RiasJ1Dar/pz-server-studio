@@ -160,6 +160,18 @@ window.WorldView = (() => {
     await load(true);
   }
 
+  // The world was made before these mods: put their basements and house changes into it (server stopped, copy first).
+  async function resetWorld() {
+    const r = W.state.reset;
+    let text = t('worldResetConfirm', r.mods.join(', '), A.S.server, r.added.length, r.chunks);
+    if (r.refused.length) text += '\n\n' + t('worldResetRefused', r.refused.join('; '));
+    if (!window.confirm(text)) return;
+    const res = await busy(() => call('worldResetApply', { server: A.S.server }));
+    if (!res) return;
+    toast(res.nothing ? t('worldResetNothing') : t('worldResetDone', res.added.length, res.chunks, res.backup));
+    await load(true);
+  }
+
   async function addLift() {
     const r = await busy(() => call('worldAddLift', { server: A.S.server }));
     await afterMods(r, t('worldLiftAdded'));
@@ -202,6 +214,8 @@ window.WorldView = (() => {
     }
     if (s.mods.some(m => m.lift && m.inMods) && !s.liftMod.inMods)
       box.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldLiftMissing'), onclick: addLift }, icon('puzzle'), el('span', { text: t('worldLiftAdd') })));
+    if (s.reset) box.append(el('button', { class: 'btn warn sm', type: 'button', disabled: W.busy,
+      title: t('worldResetTitle', s.reset.mods.join(', '), s.reset.added.length, s.reset.chunks), onclick: resetWorld }, icon('refresh'), el('span', { text: t('worldResetBtn') })));
     box.append(el('span', { class: 'grow' }));
     box.append(el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, title: t('worldWorkTitle', s.editor.work ?? '—'), onclick: pickWork },
       icon('folder'), el('span', { text: t('worldWorkChange') })));

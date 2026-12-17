@@ -606,7 +606,13 @@
     "worldSpawnOld": "old build",
     "worldSpawnGuess": "This mod was built by the world editor before 0.5.1, and its spawn could not be checked for free floor: the character may appear on the lift, the stairs or furniture and get stuck. Rebuild the mod in the world editor (the World tab) for a point on free floor in the bunker.",
     "worldSpawnMissing": "This mod was built by the world editor before 0.5.1. For some basements ({0}) the editor found nowhere to spawn: characters won't start there. Rebuild the mod in the world editor (the World tab).",
-    "worldConflicts": "Mods on the server get in each other's way on the map ({0}):"
+    "worldConflicts": "Mods on the server get in each other's way on the map ({0}):",
+    "worldResetBtn": "Bring mods into this world…",
+    "worldResetTitle": "The server's world was made before the mods {0}: their basements and house changes are not in it. The app can bring them in: add {1} basements and rebuild {2} map chunks.",
+    "worldResetConfirm": "Bring the changes of the mods {0} into the world of the server \"{1}\"?\n\n• Basements to add: {2}.\n• Map chunks (8×8 squares each) to rebuild: {3}. Whatever players built or left in those chunks will be gone.\n\nThe server must be stopped. The app makes a copy of the world first.",
+    "worldResetRefused": "These basements won't be placed, another one is already there in the world: {0}",
+    "worldResetDone": "Mods brought into the world: {0} basements added, {1} chunks rebuilt. Copy of the world before: {2}",
+    "worldResetNothing": "The world already has all the mods' changes."
   },
   "err": {
     "boolean": "Must be true or false",

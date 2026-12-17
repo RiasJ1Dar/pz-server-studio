@@ -134,6 +134,56 @@ public sealed partial class Bridge
         }
     }
 
+    /// <summary>The plans (42\worlded-reset.json) of the server's mods, in Mods= order.</summary>
+    private List<ResetPlan> ResetPlans(IReadOnlyList<string> mods)
+    {
+        var all = _ws.AllMods();
+        return mods.Select(id => all.FirstOrDefault(m => m.Id == id) is { } m ? WorldReset.Read(m.Root, id) : null).OfType<ResetPlan>().ToList();
+    }
+
+    private static JsonObject ResetNode(ResetResult r, IEnumerable<ResetPlan> plans) => new()
+    {
+        ["mods"] = new JsonArray(r.Mods.Select(x => (JsonNode)x).ToArray()),
+        ["added"] = new JsonArray(r.Added.Select(x => (JsonNode)x).ToArray()),
+        ["present"] = r.Present.Count,
+        ["refused"] = new JsonArray(r.Refused.Select(x => (JsonNode)$"{x.ModId}: {x.Name} ({x.X},{x.Y}) ↔ {x.Overlaps} ({x.AtX},{x.AtY})").ToArray()),
+        ["chunks"] = r.Chunks.Count,
+        ["chunkList"] = new JsonArray(r.Chunks.Take(40).Select(x => (JsonNode)x).ToArray()),
+        ["edits"] = plans.Sum(p => p.Edits),
+    };
+
+    /// <summary>What the server's world still lacks of its mods (a dry run), or null when nothing.</summary>
+    private JsonObject? ResetState(ServerConfig cfg, IReadOnlyList<string> mods)
+    {
+        if (!ServerWorld.Exists(cfg)) return null;
+        var save = ServerWorld.SaveDir(cfg);
+        try
+        {
+            var pending = WorldReset.Pending(save, ResetPlans(mods));
+            return pending.Count == 0 ? null : ResetNode(WorldReset.Apply(save, pending, dryRun: true), pending);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+    }
+
+    /// <summary>
+    /// Brings the server's world mods into its existing world: the server must be stopped, a copy of the world is made
+    /// first, then their basements go into map_basements.bin and the chunks they touch are deleted (see WorldReset).
+    /// </summary>
+    private JsonObject WorldResetApply(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        var save = ServerWorld.SaveDir(cfg);
+        var pending = WorldReset.Pending(save, ResetPlans(ServerMods.ParseList(cfg.Ini.Get("Mods"))));
+        if (pending.Count == 0) return new JsonObject { ["ok"] = true, ["nothing"] = true };
+        WorldBackup backup;
+        try { backup = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); }  // also refuses while the server runs
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+        var node = ResetNode(WorldReset.Apply(save, pending, dryRun: false), pending);
+        node["ok"] = true;
+        node["backup"] = backup.Path;
+        return node;
+    }
+
     private JsonObject WorldState(string server)
     {
         var cfg = _ws.Open(server);
@@ -190,6 +240,7 @@ public sealed partial class Bridge
             ["profileMods"] = ProfileModsDir,
             ["mods"] = list,
             ["conflicts"] = ModConflicts(mods),
+            ["reset"] = ResetState(cfg, mods),
             ["world"] = ServerWorld.Exists(cfg),
             ["worldDir"] = ServerWorld.SaveDir(cfg),
             ["backups"] = BackupsNode(WorldBackups.List(cfg.ProfileDir, cfg.Name)),
