@@ -168,6 +168,17 @@ public class WorldModsTests : IDisposable
         Assert.Equal("world.notBuilt", ex.Message);
     }
 
+    [Fact]
+    public void PointsOfTheModsOwnRegionAreNotTakenAsBunkers()
+    {
+        static System.Text.Json.Nodes.JsonObject File1(string rows) => (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(
+            """{"api":1,"region":{"name":"My mod","self":true},"spawns":[""" + rows + "]}")!;
+        const string own = """{"kind":"point","index":0,"x":10500,"y":9500,"z":0},{"kind":"house","index":1,"x":10637,"y":10418,"z":0,"room":"policeoffice","professions":["policeofficer"]}""";
+        Assert.Empty(WorldMods.SpawnRows(File1(own)));
+        Assert.Equal([new WorldSpawn(6500, 5671, -13, true)], WorldMods.SpawnRows(File1(own + """,{"kind":"start","x":6500,"y":5671,"z":-13}""")));
+        Assert.Equal([new WorldSpawn(8179, 12426, -13, true)], WorldMods.SpawnRows(File1(own + """,{"kind":"basement","x":8179,"y":12426,"z":-13}""")));
+    }
+
     [Theory]
     [InlineData(@"server\Zones\WorldEdZones.lua")]
     [InlineData(@"shared\Zones\WorldEdExtras.lua")]
