@@ -75,10 +75,10 @@ https://github.com/ericsink/SQLitePCL.raw — Copyright 2014-2026 SourceGear, LL
 
 https://www.sqlite.org/copyright.html — the native e_sqlite3 library built from SQLite.
 
-## PZ World Editor 0.5.3 (MIT)
+## PZ World Editor 0.5.4 (MIT)
 
-https://github.com/RiasJ1Dar/pz-world-editor — `PzWorldEditor.exe` built from its tag v0.5.3 (commit bec5701), embedded unchanged
-and unpacked to `%LOCALAPPDATA%\PzServerConfig\WorldEditor\0.5.3` (SHA-256 in `build\worlded.json`). `WorldEditorHost.cs`, `WorldEditorProxy.cs`
+https://github.com/RiasJ1Dar/pz-world-editor — `PzWorldEditor.exe` built from its tag v0.5.4 (commit 5a81c67), embedded unchanged
+and unpacked to `%LOCALAPPDATA%\PzServerConfig\WorldEditor\0.5.4` (SHA-256 in `build\worlded.json`). `WorldEditorHost.cs`, `WorldEditorProxy.cs`
 and `ui\worlded-host.js` come from its `integration` folder. The exe is built with PyInstaller and carries Python and the
 libraries listed in that tag's notices.
 

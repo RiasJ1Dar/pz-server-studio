@@ -167,4 +167,23 @@ public class WorldModsTests : IDisposable
         var ex = Assert.Throws<InvalidOperationException>(() => WorldMods.Install(Path.Combine(root, @"work\mods\Draft"), profileMods, backups));
         Assert.Equal("world.notBuilt", ex.Message);
     }
+
+    [Theory]
+    [InlineData(@"server\Zones\WorldEdZones.lua")]
+    [InlineData(@"shared\Zones\WorldEdExtras.lua")]
+    public void AModWithoutBasementsOrAMapIsInstalledToo(string lua)
+    {
+        Write(@"work\mods\Zones\worlded-project.json", """{"mod_id":"Zones","name":"Parking","placements":[]}""");
+        Write(@"work\mods\Zones\42\mod.info", "name=Parking\nid=Zones\n");
+        Write(@"work\mods\Zones\42\media\lua\" + lua, "-- zones");
+        var src = Path.Combine(root, @"work\mods\Zones");
+        Assert.True(WorldMods.Read(src)!.Built);
+        var r = WorldMods.Install(src, Path.Combine(root, @"profile\mods"), Path.Combine(root, "backups"));
+        Assert.True(File.Exists(Path.Combine(r.Dir, @"42\media\lua", lua)));
+        // The server's copy has no project file, yet it is still known as a world mod.
+        var on = WorldMods.Read(r.Dir)!;
+        Assert.True(on.Built);
+        Assert.Equal("Parking", on.Name);
+        Assert.Equal(0, on.Basements);
+    }
 }

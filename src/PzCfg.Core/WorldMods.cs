@@ -117,7 +117,7 @@ public static class WorldEditorApp
 /// <summary>A mod made by the world editor (or by this app before): basements, a map of its own, bunker lift stops.</summary>
 public sealed record WorldMod(
     string Id, string Name, string Dir,
-    bool Built,                        // 42\mod.info and Basements.lua or 42\media\maps\*\map.info
+    bool Built,                        // 42\mod.info and Basements.lua, another Lua file of the editor (WorldEd*.lua) or 42\media\maps\*\map.info
     bool Stale,                        // the project was changed after the mod was built
     IReadOnlyList<string> Maps,        // its own map folders (houses moved, demolished, land cleared): they go first in Map=
     bool Lift,                         // BunkerLiftData.lua: the Bunker Lift mod is needed
@@ -147,6 +147,15 @@ public static class WorldMods
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>The editor's other Lua files: WorldEdZones (game zones), WorldEdExtras (stashes, cars, safe zones), WorldEdSpawns.
+    /// A mod may hold nothing but these.</summary>
+    private static bool HasEditorLua(string dir)
+    {
+        var lua = Path.Combine(V42(dir), "media", "lua");
+        try { return Directory.Exists(lua) && Directory.EnumerateFiles(lua, "WorldEd*.lua", SearchOption.AllDirectories).Any(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private static List<string> MapsOf(string dir)
     {
         var maps = Path.Combine(V42(dir), "media", "maps");
@@ -174,8 +183,9 @@ public static class WorldMods
         var proj = Path.Combine(dir, ProjectFile);
         var lua = BasementsLua(dir);
         var maps = MapsOf(dir);
-        var built = File.Exists(info) && (lua is not null || maps.Count > 0);
-        var ours = File.Exists(proj) || lua is not null;
+        var editorLua = lua is not null || HasEditorLua(dir);
+        var built = File.Exists(info) && (editorLua || maps.Count > 0);
+        var ours = File.Exists(proj) || editorLua;
         if (!ours) return null;
         var id = Path.GetFileName(Path.GetFullPath(dir).TrimEnd('\\', '/'));
         string name = id;
