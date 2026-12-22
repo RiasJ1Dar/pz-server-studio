@@ -447,7 +447,7 @@
 
     // Regions
     const head = el('div', { class: 'panel' },
-      el('h3', {}, t('mapTitle'), el('span', { class: 'muted', text: t('regionsCount', M.regions.length) })),
+      el('h3', {}, t('mapTitle'), el('span', { class: 'muted', text: M.regions.length })),
       el('code', { class: 'path', title: st.path, text: st.path }));
     if (st.error) head.append(el('div', { class: 'banner err', text: t('regionsBroken', st.error) }));
     else if (!st.exists && !M.regions.length) {
@@ -469,15 +469,16 @@
         onclick: e => { if (!e.target.closest('.acts')) select(i, true); },
         onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i, true); } },
       }, el('span', { class: 'sw', style: `background:${colorOf(i)}` }),
-        el('span', { class: 'nm', title: `${r.name} — ${kindLabel(r)}` }, r.name, r.editable ? el('span', { class: 'kind own', text: kindLabel(r) }) : null),
-        el('span', { class: 'cnt', title: t('pointsOf', r.count), text: r.pendingLoad ? '…' : String(r.count) }), acts, meta);
+        el('span', { class: 'nm', title: `${r.name} — ${kindLabel(r)}` }, r.name),
+        el('span', { class: 'cnt', title: t('pointsOf', r.count), text: r.pendingLoad ? '…' : String(r.count) }), acts,
+        r.editable ? el('span', { class: 'kind', text: kindLabel(r) }) : null, meta);
       ul.append(li);
     });
     head.append(ul);
 
     const inList = new Set(M.regions.filter(r => r.file).map(r => r.file.toLowerCase()));
     const avail = st.available.filter(a => !inList.has(a.file.toLowerCase()));
-    const addRow = el('div', { class: 'row' });
+    const addRow = el('div', { class: 'row region-add' });
     if (avail.length) {
       const sel = el('select', { 'aria-label': t('regionAdd') },
         el('option', { value: '', text: t('regionAdd') }),
@@ -672,6 +673,7 @@
     const rect = mapEl().getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
     const [wx, wy] = toWorld(sx, sy);
+    $('coords').hidden = false;
     $('coords').textContent = `X ${Math.round(wx)} · Y ${Math.round(wy)}`;
     const d = M.drag;
     if (d?.kind === 'pan') {
@@ -712,7 +714,7 @@
     m.addEventListener('pointermove', onMove);
     m.addEventListener('pointerup', onUp);
     m.addEventListener('pointercancel', () => { M.drag = null; m.classList.remove('panning'); });
-    m.addEventListener('pointerleave', () => { if (!M.drag) $('coords').textContent = '—'; });
+    m.addEventListener('pointerleave', () => { if (!M.drag) $('coords').hidden = true; });
     m.addEventListener('wheel', e => {
       e.preventDefault();
       const rect = m.getBoundingClientRect();

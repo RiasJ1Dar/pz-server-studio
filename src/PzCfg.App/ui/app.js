@@ -29,7 +29,7 @@ const S = {
   target: localStorage.getItem('target') === 'save' ? 'save' : 'server', servers: [], saves: [],
 };
 // Pages that only a server has.
-const SERVER_VIEWS = ['map', 'world', 'mods', 'players', 'launch', 'console'];
+const SERVER_VIEWS = ['map', 'world', 'mods', 'players', 'server'];
 const $ = id => document.getElementById(id);
 
 function t(key, ...args) {
@@ -84,7 +84,7 @@ function applyTexts() {
   paintMode();
   paintTarget();
   document.title = t('title');
-  for (const [id, key] of [['openFolder', 'profileOpen'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
+  for (const [id, key] of [['moreBtn', 'srvMore'], ['discard', 'discard'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
     $(id).title = t(key);
     $(id).setAttribute('aria-label', t(key));
   }
@@ -96,6 +96,7 @@ function applyTexts() {
   if (window.LaunchView) window.LaunchView.texts();
   if (window.PlayersView) window.PlayersView.texts();
   if (window.ConsoleView) window.ConsoleView.texts();
+  if (window.ServerStatus) window.ServerStatus.paint();
 }
 
 // ---------- start ----------
@@ -141,8 +142,7 @@ function renderUpdate() {
   bar.hidden = false;
 }
 async function applyUpdate() {
-  const dirty = S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
-  if (dirty && !confirm(t('updateConfirmDirty'))) return;
+  if (dirtyCount() && !confirm(t('updateConfirmDirty'))) return;
   $('updateBar').querySelectorAll('button').forEach(b => { b.disabled = true; });
   toast(t('updateDownloading', 0));
   try {
@@ -172,10 +172,15 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
-const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch', console: 'tabConsole' };
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', server: 'tabServer' };
+const OLD_VIEWS = { launch: 'server', console: 'server' }; // remembered by versions up to 0.9.1
 function showView(v) {
+  v = OLD_VIEWS[v] ?? v;
   S.view = v in VIEWS && !(S.target === 'save' && SERVER_VIEWS.includes(v)) ? v : 'settings';
   localStorage.setItem('view', S.view);
+  const title = $('viewTitle');
+  title.dataset.t = $(VIEWS[S.view]).querySelector('[data-t]').dataset.t;
+  title.textContent = t(title.dataset.t);
   for (const [name, tab] of Object.entries(VIEWS)) {
     $('view-' + name).hidden = S.view !== name;
     $(tab).classList.toggle('active', S.view === name);
@@ -184,9 +189,9 @@ function showView(v) {
   if (S.view === 'map' && window.MapView) window.MapView.show();
   if (S.view === 'world' && window.WorldView) window.WorldView.show();
   if (S.view === 'mods' && window.ModsView) window.ModsView.show();
-  if (S.view === 'launch' && window.LaunchView) window.LaunchView.show();
+  if (S.view === 'server' && window.LaunchView) window.LaunchView.show();
   if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
-  if (window.ConsoleView) { if (S.view === 'console') window.ConsoleView.show(); else window.ConsoleView.hide(); }
+  if (S.view === 'server' && window.ConsoleView) window.ConsoleView.show();
 }
 
 function setProfile(profile, servers, preferred, saves) {
@@ -211,6 +216,7 @@ function fillTargets(preferred) {
     renderBanners();
     renderNav();
     $('main').replaceChildren(el('div', { class: 'empty', text: t(save ? 'noSaves' : 'noServers') }));
+    window.ServerStatus?.serverChanged();
     return;
   }
   const values = items.map(i => i.value);
@@ -227,11 +233,10 @@ function paintTarget() {
     b.setAttribute('aria-checked', on ? 'true' : 'false');
     b.title = t(b.dataset.target === 'save' ? 'targetSaveHint' : 'targetServerHint');
   }
-  const label = $('serverLabel');
-  label.dataset.t = S.target === 'save' ? 'saveLabel' : 'server';
-  label.textContent = t(label.dataset.t);
+  $('server').title = t(S.target === 'save' ? 'saveLabel' : 'server');
+  $('server').setAttribute('aria-label', $('server').title);
   for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save';
-  $('serversBtn').hidden = S.target === 'save';
+  $('serversBtn').hidden = $('serversBtn2').hidden = S.target === 'save';
   if (S.target === 'save' && SERVER_VIEWS.includes(S.view)) showView('settings');
 }
 
@@ -260,6 +265,7 @@ function applyState(data, keepPending = false) {
   if (window.LaunchView) window.LaunchView.serverChanged();
   if (window.PlayersView) window.PlayersView.serverChanged();
   if (window.ConsoleView) window.ConsoleView.serverChanged();
+  if (window.ServerStatus) window.ServerStatus.serverChanged();
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
   renderNav();
@@ -285,7 +291,6 @@ function renderBanners() {
   }
   if (d.files.sandboxError) b.append(el('div', { class: 'banner err', text: t('sandboxBroken', d.files.sandboxError) }));
   else if (!d.files.sandboxExists) b.append(el('div', { class: 'banner', text: t('sandboxMissing') }));
-  b.append(el('div', { class: 'banner info', text: t('hostHint') }));
 }
 
 // ---------- values ----------
@@ -302,6 +307,11 @@ function shownValue(o) {
   const f = fileValue(o);
   if (f !== null && o.status !== 'invalid') return f;
   return o.default ?? f ?? '';
+}
+// The shown value already is the default: nothing to reset.
+function isDefault(o) {
+  const v = shownValue(o);
+  return v === o.default || (o.type === 'double' && v !== '' && Number(v) === Number(o.default));
 }
 function differsFromDefault(o) {
   return S.pending.has(o.id) || o.status !== 'ok' || (o.default !== null && o.default !== undefined && fileValue(o) !== o.default
@@ -431,7 +441,7 @@ function card(o, sectionLabel) {
       : o.type === 'boolean' ? (o.default === 'true' ? t('on') : t('off'))
       : (o.default === '' ? '""' : o.default);
     foot.append(el('span', {}, t('default') + ': ', el('code', { text: shown })));
-    foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), onclick: () => resetDefault(o) }));
+    foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), hidden: isDefault(o), 'data-reset': '1', onclick: () => resetDefault(o) }));
   }
   if ((o.type === 'integer' || o.type === 'double') && o.min !== undefined && o.max !== undefined)
     foot.append(el('span', { text: `${t('range')}: ${o.min} … ${o.max}` }));
@@ -472,6 +482,8 @@ function refreshCard(o) {
   box.classList.toggle('invalid', S.errors.has(o.id));
   const chg = box.querySelector('[data-chg]');
   if (chg) chg.hidden = !S.pending.has(o.id);
+  const reset = box.querySelector('[data-reset]');
+  if (reset) reset.hidden = isDefault(o);
   const err = box.querySelector('.err');
   err.textContent = S.errors.get(o.id) ?? '';
   err.hidden = !S.errors.has(o.id);
@@ -483,11 +495,24 @@ function renderNavDots() {
   navTimer = setTimeout(renderNav, 150);
 }
 
+const dirtyCount = () => S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
+
+// Under the page while there is something to save: when the changes will work.
+function paintSaveHint() {
+  const h = $('saveHint');
+  h.hidden = !dirtyCount() || S.target === 'save';
+  if (h.hidden) return;
+  const running = !!window.ServerStatus?.state?.running;
+  h.classList.toggle('warn', running);
+  h.textContent = t(running ? 'hostHintRunning' : 'hostHint');
+}
+
 function updateSave() {
-  const n = S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
+  const n = dirtyCount();
   $('saveText').textContent = n ? t('saveN', n) : t('save');
   $('save').disabled = n === 0 || S.errors.size > 0;
   $('discard').hidden = n === 0;
+  paintSaveHint();
   call('dirty', { count: n }).catch(() => {});
 }
 
@@ -597,9 +622,8 @@ $('tabSettings').addEventListener('click', () => showView('settings'));
 $('tabMap').addEventListener('click', () => showView('map'));
 $('tabWorld').addEventListener('click', () => showView('world'));
 $('tabMods').addEventListener('click', () => showView('mods'));
-$('tabLaunch').addEventListener('click', () => showView('launch'));
+$('tabServer').addEventListener('click', () => showView('server'));
 $('tabPlayers').addEventListener('click', () => showView('players'));
-$('tabConsole').addEventListener('click', () => showView('console'));
 $('themeBtn').addEventListener('click', cycleTheme);
 // Simple mode locks options whose wrong value can break the server; advanced unlocks them.
 S.mode = localStorage.getItem('mode') === 'advanced' ? 'advanced' : 'simple';
@@ -644,8 +668,15 @@ $('pickProfile').addEventListener('click', async () => {
 });
 $('openFolder').addEventListener('click', () => guard(() => call('openFolder', { server: S.server })));
 $('backupsBtn').addEventListener('click', showBackups);
-$('serversBtn').addEventListener('click', () => window.ServersView.open());
-$('presetsBtn').addEventListener('click', () => window.PresetsView.open());
+for (const id of ['serversBtn', 'serversBtn2']) $(id).addEventListener('click', () => window.ServersView.open());
+for (const id of ['presetsBtn', 'presetsBtn2']) $(id).addEventListener('click', () => window.PresetsView.open());
+$('moreMenu').addEventListener('beforetoggle', e => {
+  if (e.newState !== 'open') return;
+  const r = $('moreBtn').getBoundingClientRect();
+  $('moreMenu').style.top = (r.bottom + 6) + 'px';
+  $('moreMenu').style.right = (document.documentElement.clientWidth - r.right) + 'px';
+});
+$('moreMenu').addEventListener('click', e => { if (e.target.closest('button')) $('moreMenu').hidePopover(); });
 $('mcpBtn').addEventListener('click', showMcp);
 let searchTimer = 0;
 $('search').addEventListener('input', e => {
@@ -659,7 +690,7 @@ document.addEventListener('keydown', e => {
 });
 
 window.App = {
-  S, call, t, el, icon, toast, guard, updateSave, $, showView, confirmLeave,
+  S, call, t, el, icon, toast, guard, updateSave, $, showView, confirmLeave, dirtyCount, paintSaveHint,
   // A preset's values as unsaved changes (checked by the program already); returns how many options change.
   applyPending: changes => {
     let n = 0;

@@ -830,7 +830,8 @@ public sealed partial class Bridge
             ["running"] = running.Count > 0,
             ["host"] = host,
         };
-        if (running.Count > 0 && pwd.Length > 0 && port > 0)
+        // quick: only whether the process lives. A server that is shutting down no longer answers its remote console.
+        if (running.Count > 0 && pwd.Length > 0 && port > 0 && p["quick"]?.GetValue<bool>() != true)
         {
             try
             {

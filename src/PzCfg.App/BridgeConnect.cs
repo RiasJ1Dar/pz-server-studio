@@ -16,7 +16,7 @@ public sealed partial class Bridge
         var udp = int.TryParse(cfg.Ini.Get("UDPPort"), out var u) && u > 0 ? u : 16262;
         var upnp = !string.Equals(cfg.Ini.Get("UPnP"), "false", StringComparison.OrdinalIgnoreCase);
         // Both ports: a server hosted from the game always runs with Steam (UDPPort too); only a dedicated one started with
-        // -nosteam (the "Launch" tab's setting, kept in "steam") leaves UDPPort unused.
+        // -nosteam (the "Server" tab's setting, kept in "steam") leaves UDPPort unused.
         var steam = true;
         var apps = new[] { _ws.GameDir, _ws.ServerInstallDir }.Where(x => !string.IsNullOrEmpty(x)).Select(x => x!.TrimEnd('\\') + "\\").ToList();
         return (def, udp, steam, upnp, apps);

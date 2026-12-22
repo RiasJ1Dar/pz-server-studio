@@ -309,8 +309,8 @@ window.PlayersView = (() => {
     const main = A.$('playersMain');
     if (!main) return;
     main.replaceChildren();
-    main.append(el('h2', { text: t('plTitle') }), el('p', { class: 'hint', text: t('plIntro') }));
-    if (A.S.server) main.append(el('div', { class: 'row' }, el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, el('span', { text: t('connectOpen') }))));
+    main.append(el('p', { class: 'hint', text: t('plIntro') }));
+    if (A.S.server) main.append(el('div', { class: 'pl-connect' }, el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, el('span', { text: t('connectOpen') }))));
     const s = P.state;
     if (!s) return;
     if (!s.exists) {

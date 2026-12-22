@@ -35,6 +35,9 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8L7 4Z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7M8 21v-7h8v7"/></symbol>
@@ -49,8 +52,7 @@
     <button class="rail-btn" data-view="world" id="tabWorld"><svg><use href="#i-stairs"/></svg><span data-t="viewWorld"></span></button>
     <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
     <button class="rail-btn" data-view="players" id="tabPlayers"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
-    <button class="rail-btn" data-view="launch" id="tabLaunch"><svg><use href="#i-play"/></svg><span data-t="viewLaunch"></span></button>
-    <button class="rail-btn" data-view="console" id="tabConsole"><svg><use href="#i-terminal"/></svg><span data-t="viewConsole"></span></button>
+    <button class="rail-btn" data-view="server" id="tabServer"><svg><use href="#i-server"/></svg><span data-t="viewServer"></span></button>
     <button class="rail-btn" id="backupsBtn"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
     <button class="rail-btn" id="mcpBtn"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
     <div class="rail-fill"></div>
@@ -60,25 +62,28 @@
 
   <div class="shell">
     <header class="top">
-      <h1 class="title" data-t="title"></h1>
+      <h1 class="title" id="viewTitle" data-t="viewSettings"></h1>
       <div class="seg target-seg" id="targetSeg" role="radiogroup">
         <button type="button" role="radio" data-target="server" data-t="targetServer"></button>
         <button type="button" role="radio" data-target="save" data-t="targetSave"></button>
       </div>
-      <label class="field">
-        <span class="muted" id="serverLabel" data-t="server"></span>
-        <select id="server"></select>
-      </label>
-      <button id="serversBtn" class="btn ghost sm" data-t="srvButton"></button>
-      <button id="presetsBtn" class="btn ghost sm" data-t="presetButton"></button>
-      <div class="profile">
-        <code id="profile" class="path"></code>
-        <button id="pickProfile" class="btn ghost sm" data-t="profileChange"></button>
-        <button id="openFolder" class="btn icon ghost sm"><svg><use href="#i-folder"/></svg></button>
-      </div>
+      <select id="server"></select>
+      <button id="serversBtn" class="btn ghost sm wide-only" data-t="srvButton"></button>
+      <button id="presetsBtn" class="btn ghost sm wide-only" data-t="presetButton"></button>
+      <div class="top-fill"></div>
+      <button id="srvChip" class="srv-chip" type="button" hidden></button>
+      <button id="srvRun" class="btn sm" type="button" hidden></button>
+      <button id="moreBtn" class="btn icon ghost sm" type="button" popovertarget="moreMenu"><svg><use href="#i-more"/></svg></button>
       <button id="discard" class="btn ghost" hidden><svg><use href="#i-undo"/></svg><span data-t="discard"></span></button>
       <button id="save" class="btn primary" disabled><svg><use href="#i-save"/></svg><span id="saveText"></span></button>
     </header>
+    <div id="moreMenu" class="menu" popover>
+      <div class="menu-head"><span data-t="profile"></span><code id="profile"></code></div>
+      <button id="pickProfile" type="button"><svg><use href="#i-sliders"/></svg><span data-t="profileChange"></span></button>
+      <button id="openFolder" type="button"><svg><use href="#i-folder"/></svg><span data-t="profileOpen"></span></button>
+      <button id="serversBtn2" class="narrow-only" type="button"><svg><use href="#i-server"/></svg><span data-t="srvButton"></span></button>
+      <button id="presetsBtn2" class="narrow-only" type="button"><svg><use href="#i-layers"/></svg><span data-t="presetButton"></span></button>
+    </div>
     <div id="updateBar" hidden></div>
     <div id="banners"></div>
 
@@ -103,7 +108,7 @@
           <canvas id="pts" class="pts"></canvas>
         </div>
         <div class="map-hud">
-          <span id="coords" class="coords mono">—</span>
+          <span id="coords" class="coords mono" hidden></span>
           <div class="zoom">
             <button class="btn icon" id="zoomIn"><svg><use href="#i-plus"/></svg></button>
             <button class="btn icon" id="zoomOut"><svg><use href="#i-minus"/></svg></button>
@@ -124,13 +129,18 @@
       <main id="modsMain" class="main mods-main" tabindex="-1"></main>
     </section>
     <section class="view" id="view-players" hidden><main id="playersMain" class="main players-main" tabindex="-1"></main></section>
-    <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
     <section class="view world-view" id="view-world" hidden>
       <div id="worldEditorBox" class="worlded-box" hidden></div>
       <div id="worldStrip" class="world-strip-box" hidden></div>
       <main id="worldMain" class="main world-main" tabindex="-1"></main>
     </section>
-    <section class="view" id="view-console" hidden><main id="consoleMain" class="main console-main" tabindex="-1"></main></section>
+    <section class="view" id="view-server" hidden>
+      <main id="serverMain" class="main server-main" tabindex="-1">
+        <div id="consoleMain" class="console-main"></div>
+        <div id="launchMain" class="launch-main"></div>
+      </main>
+    </section>
+    <div id="saveHint" class="save-hint" role="status" hidden></div>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
@@ -145,5 +155,6 @@
 <script src="launch.js"></script>
 <script src="players.js"></script>
 <script src="console.js"></script>
+<script src="status.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
 
-// The "Start" view: a separate dedicated server — its folder, steamcmd, updating Workshop mods and starting it.
+// The right half of the "Server" view: a separate dedicated server — its folder, steamcmd, updating Workshop mods and starting it.
 window.LaunchView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast } = A;
@@ -72,10 +72,22 @@ window.LaunchView = (() => {
 
   async function script(start) {
     const r = await guard(() => call(start ? 'launchStart' : 'launchScript', { server: L.server }));
-    if (!r) return;
+    if (!r) return false;
     L.state = r;
     render();
     toast(start ? t('launchStarted') : t('launchScriptWritten', r.written));
+    return true;
+  }
+
+  // Why the server cannot be started from here, or null ('' when the error was shown already). Asks again: the folders may have changed since the page was opened.
+  async function startBlocked() {
+    await ensure(true);
+    const s = L.state;
+    if (!s || L.server !== A.S.server) return '';
+    if (L.busy) return t('launchBusy');
+    if (!s.installOk) return t('srvNeedInstall');
+    if (s.updateMods && !s.steamCmd) return t('srvNeedSteamCmd');
+    return null;
   }
 
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h3', { text: title }), ...kids);
@@ -153,14 +165,12 @@ window.LaunchView = (() => {
       L.logFor === 'mods' && (L.log.length || L.busy) ? logBox() : null,
       L.result?.synced?.length ? el('p', { class: 'hint', text: t('launchSynced', L.result.synced.length) }) : null));
 
-    const canStart = s.installOk && (!s.updateMods || !!s.steamCmd) && !L.busy;
     main.append(panel(t('launchStart'),
       el('p', { class: 'hint', text: t('launchStartHint') }),
       el('div', { class: 'launch-path' }, el('code', { class: 'val', text: s.script }),
         s.scriptExists ? el('span', { class: 'badge ok', text: t('launchFound') }) : null),
       el('div', { class: 'row' },
-        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })),
-        el('button', { class: 'btn primary', type: 'button', disabled: !canStart, onclick: () => script(true) }, icon('play'), el('span', { text: t('launchRun') })))));
+        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))));
   }
 
   const logBox = () => el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') });
@@ -222,8 +232,10 @@ window.LaunchView = (() => {
   const $ = id => document.getElementById(id);
   return {
     show: () => guard(() => ensure()),
-    serverChanged: () => { L.state = null; L.result = null; L.log = []; if (A.S.view === 'launch') guard(() => ensure(true)); },
+    serverChanged: () => { L.state = null; L.result = null; L.log = []; if (A.S.view === 'server') guard(() => ensure(true)); },
     texts: () => render(),
+    startBlocked,
+    start: () => script(true),
     _state: L,
   };
 })();
