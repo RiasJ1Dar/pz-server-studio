@@ -939,27 +939,11 @@ public sealed class Settings
 
     private static string FilePath => Path.Combine(AppPaths.Data, "settings.json");
 
-    public static Settings Load()
-    {
-        try
-        {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
-        }
-        catch (Exception ex) when (ex is IOException or JsonException)
-        {
-        }
-        return new Settings();
-    }
+    /// <summary>Settings of a newer version of the app: an older copy must not drop them when it saves.</summary>
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Other { get; set; }
 
-    public void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public static Settings Load() => SettingsFile.Read<Settings>(FilePath) ?? new Settings();
+
+    public void Save() => SettingsFile.Write(FilePath, this);
 }
