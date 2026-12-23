@@ -101,6 +101,7 @@ function applyTexts() {
   if (window.ConsoleView) window.ConsoleView.texts();
   if (window.ServerStatus) window.ServerStatus.paint();
   if (window.ModNews) window.ModNews.texts();
+  if (window.Welcome) window.Welcome.texts();
 }
 
 // ---------- start ----------
@@ -707,19 +708,32 @@ $('server').addEventListener('change', e => {
   if (!confirmLeave()) { e.target.value = S.server; return; }
   guard(() => load(e.target.value));
 });
-$('lang').addEventListener('change', async e => {
-  const r = await guard(() => call('setLang', { lang: e.target.value }));
-  if (!r) return;
+// One change at a time, the last one wanted wins: two answers can come back in the other order and mix the languages.
+let langWanted = null, langBusy = null;
+function setLang(lang) {
+  langWanted = lang;
+  return langBusy ??= (async () => {
+    try {
+      while (langWanted) { const l = langWanted; langWanted = null; await changeLang(l); }
+    } finally { langBusy = null; }
+  })();
+}
+async function changeLang(lang) {
+  const r = await guard(() => call('setLang', { lang }));
+  if (!r) { $('lang').value = S.lang; return; }
+  $('lang').value = r.lang;
   S.lang = r.lang;
   S.texts = r.texts;
   applyTexts();
   if (S.server) await guard(() => load(S.server, true));
-});
-$('pickProfile').addEventListener('click', async () => {
+}
+$('lang').addEventListener('change', e => setLang(e.target.value));
+async function pickProfile() {
   if (!confirmLeave()) return;
   const r = await guard(() => call('pickProfile'));
   if (r && !r.cancelled) await guard(() => setProfile(r.profile, r.servers, null, r.saves));
-});
+}
+$('pickProfile').addEventListener('click', pickProfile);
 $('openFolder').addEventListener('click', () => guard(() => call('openFolder', { server: S.server })));
 $('backupsBtn').addEventListener('click', showBackups);
 for (const id of ['serversBtn', 'serversBtn2']) $(id).addEventListener('click', () => window.ServersView.open());
@@ -760,6 +774,7 @@ window.App = {
     renderNav(); renderMain(); updateSave();
     return n;
   },
+  setLang, setTarget, pickProfile,
   reloadServer: () => guard(() => load(S.server, true)),
   // After a server was made, copied, renamed or deleted: the new list, with this one chosen.
   setServers: async (servers, pick) => {
@@ -770,4 +785,4 @@ window.App = {
   },
 };
 applyTheme();
-start().then(() => showView(localStorage.getItem('view') || 'settings')).catch(e => toast(e.message, true));
+start().then(() => { showView(localStorage.getItem('view') || 'settings'); window.Welcome.start(); }).catch(e => toast(e.message, true));

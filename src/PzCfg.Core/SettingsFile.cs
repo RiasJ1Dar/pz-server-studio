@@ -28,7 +28,7 @@ public static class SettingsFile
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (i == 10) return null; // another copy of the app was writing it for a whole second
+                if (i == 30) return null; // another program holds it for three seconds
                 Thread.Sleep(100);
             }
         }

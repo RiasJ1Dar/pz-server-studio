@@ -20,6 +20,9 @@ $runs = foreach ($t in $tests) {
     $dir = Join-Path $Out $t.BaseName
     New-Item -ItemType Directory -Force $dir | Out-Null
     Copy-Item (Join-Path $PSScriptRoot 'profile') $dir -Recurse -Force
+    # Only the test of the first start meets the app as a new user does.
+    New-Item -ItemType Directory -Force (Join-Path $dir 'data') | Out-Null
+    if ($t.BaseName -ne 'welcome') { '{"Welcomed":true}' | Set-Content (Join-Path $dir 'data\settings.json') -Encoding utf8NoBOM }
     $js = Join-Path $dir 'test.js'
     ($lib + "`n" + (Get-Content $t.FullName -Raw)).Replace('__DIR__', (ConvertTo-Json $dir)) | Set-Content $js -Encoding utf8NoBOM
     $psi = [Diagnostics.ProcessStartInfo]::new($Exe)

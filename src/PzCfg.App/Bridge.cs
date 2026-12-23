@@ -84,6 +84,7 @@ public sealed partial class Bridge
     private JsonNode? Dispatch(string method, JsonObject p) => method switch
     {
         "init" => Init(),
+        "welcomeDone" => WelcomeDone(),
         "setLang" => SetLang(p["lang"]!.GetValue<string>()),
         "updateAuto" => UpdateAuto(p),
         "setProfile" => SetProfile(p["dir"]!.GetValue<string>()),
@@ -159,7 +160,16 @@ public sealed partial class Bridge
         ["schemaVersion"] = _ws.Schema.GameVersion,
         ["exe"] = Program.ExePath,
         ["version"] = Program.AppVersion,
+        ["firstRun"] = _settings.Welcomed == false,
+        ["work"] = EditorHost is null ? null : _editorWork,
     };
+
+    private JsonNode? WelcomeDone()
+    {
+        _settings.Welcomed = true;
+        _settings.Save();
+        return null;
+    }
 
     private JsonObject TextsNode() => new()
     {
@@ -936,6 +946,8 @@ public sealed class Settings
     /// <summary>Look for a new version of this app at start (once a day); null = yes.</summary>
     public bool? UpdateCheck { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }
+    /// <summary>False until the first-start window was seen; null = settings from before there was one.</summary>
+    public bool? Welcomed { get; set; }
 
     private static string FilePath => Path.Combine(AppPaths.Data, "settings.json");
 
@@ -943,7 +955,7 @@ public sealed class Settings
     [System.Text.Json.Serialization.JsonExtensionData]
     public Dictionary<string, JsonElement>? Other { get; set; }
 
-    public static Settings Load() => SettingsFile.Read<Settings>(FilePath) ?? new Settings();
+    public static Settings Load() => SettingsFile.Read<Settings>(FilePath) ?? new Settings { Welcomed = false };
 
     public void Save() => SettingsFile.Write(FilePath, this);
 }

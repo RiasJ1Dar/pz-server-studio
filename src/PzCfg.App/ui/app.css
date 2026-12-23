@@ -499,6 +499,23 @@ table.list td.actions .btn + .btn { margin-left: 4px; }
 .pl-caps-bar { flex-wrap: wrap; }
 .pl-caps-bar select { max-width: 260px; }
 .pl-caps .check { min-height: 24px; }
+/* the first start */
+#welcome { width: min(640px, 92vw); }
+#welcome h3 { margin: 2px 0 0; }
+.wl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.wl-foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+.wl-foot .grow, .wl-folder .grow, #hintTip .grow { flex: 1; }
+.wl-folder code { overflow-wrap: anywhere; }
+.wl-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.wl-choice { display: grid; gap: 4px; align-content: start; text-align: left; padding: 12px 14px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r); cursor: pointer; }
+.wl-choice span { color: var(--muted); font-size: 13px; }
+.wl-choice:hover { border-color: var(--muted); }
+.wl-choice.on { border-color: var(--ring); background: var(--chg-bg); }
+.wl-choice:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+#hintTip { position: fixed; inset: auto; margin: 0; width: min(320px, 90vw); padding: 14px 16px; color: var(--text); background: var(--surface); border: 1px solid var(--ring); border-radius: var(--r); box-shadow: var(--shadow); }
+#hintTip p { margin: 6px 0 12px; color: var(--muted); }
+#hintTip .row { display: flex; align-items: center; gap: 6px; }
+.hint-on { outline: 2px solid var(--ring) !important; outline-offset: 2px; }
 dialog.wide { width: min(1000px, 92vw); }
 dialog .row { display: flex; align-items: center; gap: 8px; }
 dialog .row input[type=search] { flex: 1; }

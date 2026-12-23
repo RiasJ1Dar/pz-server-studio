@@ -383,6 +383,12 @@ window.WorldView = (() => {
   return {
     backupsSection,
     setWork,
+    // The work folder was changed elsewhere (the first start): the editor's page is made anew when it is next shown.
+    editorMoved: async () => {
+      if (W.ed) { W.ed.destroy(); W.ed = null; }
+      W.state = null;
+      if (A.S.view === 'world') await load(true);
+    },
     show: () => guard(() => load(true)),
     serverChanged: () => { W.state = null; if (A.S.view === 'world') guard(() => load(true)); },
     texts: () => render(),

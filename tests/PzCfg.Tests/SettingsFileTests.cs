@@ -61,7 +61,7 @@ public class SettingsFileTests
         File.Delete(SettingsFile.BackupOf(path));
         var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var read = Task.Run(() => SettingsFile.Read<Small>(path));
-        await Task.Delay(300);
+        await Task.Delay(150);
         held.Dispose();
         Assert.Equal("uk", (await read)!.Lang);
     }
