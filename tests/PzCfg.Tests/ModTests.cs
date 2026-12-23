@@ -154,6 +154,59 @@ public sealed class ModTests : IDisposable
     }
 
     [Fact]
+    public void AWorldOfItsOwnReplacesTheGamesMapAndGivesItBack()
+    {
+        // The world editor's worlded-spawns.json names the mod's map and says if it is a world of its own.
+        ModInfo Town(bool alone)
+        {
+            Mod(Path.Combine(_dir, "ed"), "MyTown", "name=My town\nid=MyTown\n", maps: ["MyTown"], spawn: true);
+            var root = Path.Combine(_dir, "ed", "MyTown");
+            File.WriteAllText(Path.Combine(root, "42", "worlded-spawns.json"),
+                "{\"api\":1,\"map\":{\"name\":\"MyTown\",\"alone\":" + (alone ? "true" : "false") + ",\"cells\":[41,64,2,2]},\"spawns\":[]}");
+            return ModLocator.Read(root, Game, null)!;
+        }
+        var game = Path.Combine(_dir, "game");
+        foreach (var t in (string[])["Muldraugh, KY", "Rosewood, KY"])
+        {
+            var d = Path.Combine(game, "media", "maps", t);
+            Directory.CreateDirectory(d);
+            File.WriteAllText(Path.Combine(d, "map.info"), "title=" + t);
+            File.WriteAllText(Path.Combine(d, "spawnpoints.lua"), "function SpawnPoints() return { unemployed = { { posX = 1, posY = 2, posZ = 0 } } } end");
+        }
+        var spawns = Path.Combine(ServerProfile, "Server", "test_spawnregions.lua");
+        File.WriteAllText(spawns, "function SpawnRegions()\n\treturn {\n\t\t{ name = \"Muldraugh, KY\", file = \"media/maps/Muldraugh, KY/spawnpoints.lua\" },\n" +
+            "\t\t{ name = \"Rosewood, KY\", file = \"media/maps/Rosewood, KY/spawnpoints.lua\" },\n\t}\nend\n");
+        var schema = Schema.LoadBundled();
+        var cfg = ServerConfig.Open(ServerProfile, "test");
+        ModPlan Set(List<ModInfo> all, params string[] ids)
+        {
+            var p = ServerMods.Plan(all, ids, cfg.Ini.Get("Map"), cfg.Ini.Get("WorkshopItems"), Game, ServerProfile);
+            Assert.True(ServerMods.Apply(cfg, schema, p, all, game, copyLocal: false).Ok);
+            cfg.Reload();
+            return p;
+        }
+
+        List<ModInfo> own = [.. Sample(), Town(alone: true)];
+        Assert.Equal(new EditorMap("MyTown", true), own[^1].EditorMap);
+        Assert.Equal(["Muldraugh, KY"], Set(own, "MyTown").MapsRemoved);
+        Assert.Equal("MyTown", cfg.Ini.Get("Map"));
+        Assert.Equal(["MyTown"], Spawns.ReadRegions(File.ReadAllText(spawns)).Select(r => r.Name));
+        Assert.Empty(new MapLots(game, [own[^1]], "MyTown").Folders);  // and the map page does not draw Kentucky under it
+
+        // A mod's own ", KY" map stays: it is not the game's.
+        Assert.Equal("Town, KY;MyTown", Set(own, "MyTown", "TownMap").MapValue);
+        // Without the world of its own the game's map is back.
+        Assert.Equal("Town, KY;Muldraugh, KY", Set(own, "TownMap").MapValue);
+        Assert.Equal("Muldraugh, KY", Set(own).MapValue);
+        Assert.Equal(["Muldraugh, KY", "Rosewood, KY"], Spawns.ReadRegions(File.ReadAllText(spawns)).Select(r => r.Name));
+
+        // The same map rebuilt to lie beside the game's map.
+        Set(own, "MyTown");
+        List<ModInfo> beside = [.. Sample(), Town(alone: false)];
+        Assert.Equal("MyTown;Muldraugh, KY", Set(beside, "MyTown").MapValue);
+    }
+
+    [Fact]
     public void ApplyRefusesErrors()
     {
         var all = Sample();

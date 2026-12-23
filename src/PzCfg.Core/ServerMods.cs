@@ -37,6 +37,13 @@ public static class ServerMods
 {
     public const string BaseMap = "Muldraugh, KY";
 
+    /// <summary>The game's own map folders: "Muldraugh, KY" (all the cells) and the towns, which only hold spawn points.</summary>
+    private static bool IsGameMap(string folder) => folder.EndsWith(", KY", StringComparison.Ordinal);
+
+    /// <summary>Is one of these maps a world of its own, made in the world editor? Then the game's map is not under it.</summary>
+    public static bool HasOwnWorld(IEnumerable<ModInfo> mods, IEnumerable<string> maps) =>
+        mods.Any(m => m.EditorMap is { Alone: true } e && maps.Contains(e.Name, StringComparer.OrdinalIgnoreCase));
+
     /// <summary>Ids of a Mods= / WorkshopItems= / Map= value: split on ';', trimmed, without the old leading '\'.</summary>
     public static List<string> ParseList(string? value, bool stripBackslash = true) => (value ?? "")
         .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -140,7 +147,15 @@ public static class ServerMods
         var mapsAdded = chosenMaps.Where(f => !current.Contains(f)).ToList();
         var mapsRemoved = current.Where(otherModMaps.Contains).ToList();
         var map = mapsAdded.Concat(current.Where(f => !otherModMaps.Contains(f))).Distinct(StringComparer.Ordinal).ToList();
-        if (map.Count == 0) map.Add(BaseMap);
+        // A map from the world editor says whether it is a world of its own (then the game's map leaves Map=) or lies
+        // beside the game's map (which must be there). The game's map comes back when such a world goes.
+        if (HasOwnWorld(mods.Select(x => x.mod).OfType<ModInfo>(), map))
+        {
+            mapsRemoved.AddRange(map.Where(f => IsGameMap(f) && !chosenMaps.Contains(f)));
+            map.RemoveAll(mapsRemoved.Contains);
+        }
+        else if (!map.Contains(BaseMap) && (map.Count == 0 || HasOwnWorld(all, mapsRemoved) || mods.Any(x => x.mod?.EditorMap is { Alone: false })))
+            map.Add(BaseMap);
 
         // A server using this profile looks for mods in <profile>\mods (and, with Steam, in its Workshop downloads).
         // Mods that are only on this PC, outside that folder, are copied there.
@@ -196,7 +211,14 @@ public static class ServerMods
                     regions.Add(new SpawnRegion { Name = m, File = file, Source = path });
                     changed = true;
                 }
-                if (changed)
+                // A world of its own has none of the game's towns: a player would start where there is no map.
+                if (HasOwnWorld(chosen, plan.Map))
+                    changed |= regions.RemoveAll(x => x.File is { } f && f.StartsWith("media/maps/", StringComparison.Ordinal)
+                        && f.Split('/') is [_, _, var town, _] && IsGameMap(town) && !plan.Map.Contains(town)) > 0;
+                // It is gone and the list is empty: the game's towns again.
+                else if (regions.Count == 0)
+                    regions.AddRange(Spawns.Available(gameDir, []).Select(a => new SpawnRegion { Name = a.Name, File = a.File }));
+                if (changed && regions.Count > 0)
                 {
                     var s = Spawns.Save(cfg, regions);
                     spawnsChanged = s.Ok && s.Written.Count > 0;

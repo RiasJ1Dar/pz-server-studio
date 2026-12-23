@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -77,6 +78,8 @@ public sealed record ModInfo(string Id, string Name, string Root, IReadOnlyList<
     public bool OldLayout { get; init; }
     /// <summary>Map folders (media\maps\X with map.info), as getMapFoldersForMod finds them.</summary>
     public IReadOnlyList<string> MapFolders { get; init; } = [];
+    /// <summary>The map a world editor's mod brings (worlded-spawns.json, "map"), when it does.</summary>
+    public EditorMap? EditorMap { get; init; }
 
     /// <summary>The version check of ChooseGameInfo.Mod.isAvailableSelf: versionMin &lt;= game &lt;= versionMax.</summary>
     public bool FitsGame(Version game)
@@ -86,6 +89,9 @@ public sealed record ModInfo(string Id, string Name, string Root, IReadOnlyList<
         return true;
     }
 }
+
+/// <summary>A new map made in the world editor. Alone: a world of its own (Map= has it without the game's map); else it lies beside the game's.</summary>
+public sealed record EditorMap(string Name, bool Alone);
 
 public static class ModLocator
 {
@@ -194,7 +200,21 @@ public static class ModLocator
             VersionMax = string.IsNullOrEmpty(vMax) ? null : vMax,
             OldLayout = content.Count == 1 && content[0] == dir,
             MapFolders = maps,
+            EditorMap = content.Select(ReadEditorMap).LastOrDefault(m => m is not null && maps.Contains(m.Name)),
         };
+    }
+
+    /// <summary>"map" of the world editor's worlded-spawns.json (api 1, editor 0.6.0+): {"name": "MyTown", "alone": true}.</summary>
+    private static EditorMap? ReadEditorMap(string contentDir)
+    {
+        var file = Path.Combine(contentDir, "worlded-spawns.json");
+        try
+        {
+            return File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject j && j["api"]?.GetValue<int>() == 1
+                && j["map"] is JsonObject m && m["name"]?.GetValue<string>() is { Length: > 0 } name
+                ? new EditorMap(name, m["alone"]?.GetValue<bool>() == true) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException) { return null; }
     }
 
     public static IReadOnlyList<string> IdList(string v) => v.Replace("\\", "")

@@ -420,7 +420,7 @@ public sealed class MapPyramid : IDisposable
     public static IEnumerable<(string Path, string Map)> Candidates(string? gameDir, IReadOnlyList<ModInfo> mods, string? mapList)
     {
         var names = (mapList ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        names.Add("Muldraugh, KY");
+        if (!ServerMods.HasOwnWorld(mods, names)) names.Add("Muldraugh, KY");
         foreach (var n in names.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (n.Contains("..")) continue;

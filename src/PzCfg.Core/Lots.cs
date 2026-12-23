@@ -188,7 +188,7 @@ public sealed class MapLots
     public MapLots(string? gameDir, IReadOnlyList<ModInfo> mods, string? mapList)
     {
         var names = (mapList ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        names.Add("Muldraugh, KY");
+        if (!ServerMods.HasOwnWorld(mods, names)) names.Add("Muldraugh, KY");
         foreach (var name in names.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (name.Contains("..") || name.IndexOfAny(['/', '\\']) >= 0) continue;

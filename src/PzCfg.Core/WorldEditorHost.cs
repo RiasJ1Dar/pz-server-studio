@@ -87,6 +87,7 @@ public sealed class WorldEditorHost : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
         { Timeout = Timeout.InfiniteTimeSpan };  // builds and previews can take minutes; callers pass their own token
+    private readonly EditorHttp _requests;
     private Process? _proc;
     private string _token = "";
 
@@ -99,6 +100,7 @@ public sealed class WorldEditorHost : IAsyncDisposable
         _file = file;
         _args = args?.ToArray() ?? [];
         _work = work;
+        _requests = new EditorHttp(_http, () => Running);
     }
 
     public WorldEditorReady? Ready { get; private set; }
@@ -189,10 +191,16 @@ public sealed class WorldEditorHost : IAsyncDisposable
         string? lang = null, CancellationToken ct = default)
     {
         await EnsureStartedAsync(ct);
-        var req = new HttpRequestMessage(method, new Uri(BaseUri, pathAndQuery.TrimStart('/'))) { Content = body };
-        req.Headers.TryAddWithoutValidation(TokenHeader, _token);
-        if (lang is not null) req.Headers.TryAddWithoutValidation(LangHeader, lang);
-        return await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        // Kept as bytes: a request sent again needs its body again.
+        var bytes = body is null ? null : await body.ReadAsByteArrayAsync(ct);
+        return await _requests.SendAsync(() =>
+        {
+            var req = new HttpRequestMessage(method, new Uri(BaseUri, pathAndQuery.TrimStart('/'))) { Content = bytes is null ? null : new ByteArrayContent(bytes) };
+            if (body?.Headers.ContentType is { } type) req.Content!.Headers.ContentType = type;
+            req.Headers.TryAddWithoutValidation(TokenHeader, _token);
+            if (lang is not null) req.Headers.TryAddWithoutValidation(LangHeader, lang);
+            return req;
+        }, ct);
     }
 
     /// <summary>GET/POST api/&lt;name&gt; and parse the JSON answer (an "error" field becomes an exception).</summary>

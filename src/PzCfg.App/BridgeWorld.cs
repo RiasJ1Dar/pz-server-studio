@@ -285,9 +285,11 @@ public sealed partial class Bridge
         var items = ServerMods.ParseList(cfg.Ini.Get("WorkshopItems"), false);
         var wanted = current.Concat(add).Concat(lift ? [BunkerLift.ModId] : []).Distinct(StringComparer.Ordinal).ToList();
         var workshop = lift ? items.Append(BunkerLift.WorkshopId).Distinct().ToList() : items.ToList();
-        if (wanted.Count == current.Count && workshop.Count == items.Count) return new JsonObject { ["ok"] = true, ["backup"] = null };
         var all = _ws.AllMods(refresh: true);
         var plan = ServerMods.Plan(all, wanted, cfg.Ini.Get("Map"), string.Join(';', workshop), _ws.GameVersion, _ws.ProfileDir);
+        // A mod already on the server may have got a map since (or its map became a world of its own): then Map= changes too.
+        if (wanted.Count == current.Count && workshop.Count == items.Count
+            && plan.Map.SequenceEqual(ServerMods.ParseList(cfg.Ini.Get("Map"), false))) return new JsonObject { ["ok"] = true, ["backup"] = null };
         var r = ServerMods.Apply(cfg, _ws.Schema, plan, all, _ws.GameDir, true);
         return new JsonObject
         {
