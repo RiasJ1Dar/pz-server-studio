@@ -15,6 +15,7 @@ T.run(async () => {
   });
   await T.view('server'); await ServerStatus.refresh(); await ModNews.check(true);
   T.check('stopped', chip().includes(App.t('srvSt_stopped')), chip());
+  await T.wait('the start settings are read', () => LaunchView._state.state?.workshop);
   const launch = structuredClone(LaunchView._state.state);
   const set = async x => { window.__fake.launch = () => ({ ...structuredClone(launch), updateMods: true, ...x }); LaunchView.serverChanged(); await T.sleep(500); };
   await set({ installOk: false, install: '', steamCmd: null });

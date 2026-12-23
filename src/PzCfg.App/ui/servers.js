@@ -34,11 +34,11 @@
       if (r) await done(r, t('srvCreated', r.server));
     });
     const parts = [
-      el('h3', { text: t('srvTitle') }),
       section(t('srvNew'), t('srvNewHint'), el('div', { class: 'row' }, newName, newBtn)),
       section(t('bundleOpenHead'), t('bundleOpenHint'), el('div', { class: 'row' },
         el('button', { class: 'btn', type: 'button', onclick: () => openFile() }, icon('folder'), el('span', { text: t('bundleOpenBtn') })))),
     ];
+    const own = [];
     if (cur) {
       const copyName = nameInput(cur + '_copy', t('srvCopy', cur));
       const [copyWorld, copyWorldLabel] = check(t('srvWithWorld'));
@@ -66,16 +66,20 @@
         if (r) await done(r, t('srvDeleted', cur, r.dir));
       });
 
-      parts.push(
+      own.push(
         section(t('bundleSaveHead', cur), t('bundleSaveHint'), el('div', { class: 'row' },
           el('button', { class: 'btn', type: 'button', onclick: () => saveFile(cur) }, icon('save'), el('span', { text: t('bundleSaveBtn') })))),
         section(t('srvCopy', cur), t('srvCopyHint'), el('div', { class: 'row' }, copyName, copyBtn), copyWorldLabel),
         section(t('srvRename', cur), t('srvRenameHint'), el('div', { class: 'row' }, renName, renBtn)),
         section(t('srvDelete', cur), t('srvDeleteHint'), delWorldLabel, el('div', { class: 'row' }, delBtn)));
     }
-    body.replaceChildren(...parts);
+    const items = [{ id: 'new', title: t('srvNew'), body: () => parts }];
+    if (cur) items.push({ id: 'own', title: t('srvTabOwn', cur), body: () => own });
+    const draw = () => body.append(el('h3', { text: t('srvTitle') }), A.tabs('servers', items, () => A.redraw(body, draw)));
+    body.replaceChildren();
+    draw();
     $('dlg').showModal();
-    newName.focus();
+    if (newName.isConnected) newName.focus();
   }
 
   // The server's settings, mods and spawn points in one file. "path" is for the window tests: they have no file dialog.

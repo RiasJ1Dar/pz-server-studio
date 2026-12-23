@@ -610,10 +610,8 @@ async function showBackups() {
   const list = await guard(() => call('backups', { server: S.server }));
   if (!list) return;
   const body = $('dlgBody');
-  body.replaceChildren(el('h3', { text: t('backups') + ' — ' + S.server }));
-  if (!list.length) body.append(el('p', { class: 'muted', text: t('noBackups') }));
-  else {
-    body.append(el('table', { class: 'list' },
+  const own = !list.length ? el('p', { class: 'muted', text: t('noBackups') })
+    : el('table', { class: 'list' },
       el('tr', {}, el('th', { text: '' }), el('th', { text: '' }), el('th', { text: '' }), el('th', { text: '' })),
       list.map(b => el('tr', {},
         el('td', { class: 'mono', text: b.time }),
@@ -631,13 +629,16 @@ async function showBackups() {
             if (window.ModsView) window.ModsView.reload();
             toast(t('restored', r.before));
           },
-        }))))));
-  }
+        })))));
+  const items = [{ id: 'own', title: t('tabOwnCopies'), body: () => own }];
   // the world copies of this server (World page), restored here with the other backups
   if (S.target === 'server' && window.WorldView) {
     const sec = await window.WorldView.backupsSection(S.server, () => { $('dlg').close(); showBackups(); });
-    if (sec) body.append(sec);
+    if (sec) items.push({ id: 'world', title: t('tabWorldCopies'), body: () => sec });
   }
+  const draw = () => body.append(el('h3', { text: t('backups') + ' — ' + S.server }), items.length > 1 ? tabs('backups', items, () => redraw(body, draw)) : own);
+  body.replaceChildren();
+  draw();
   $('dlg').showModal();
 }
 
@@ -651,7 +652,7 @@ function showMcp() {
     el('h3', { text: t('mcpTitle') }),
     el('p', { text: t('mcpHint', exe) }),
     el('p', {}, 'Claude Code:'), el('pre', { class: 'cmd', text: cli }), copyBtn(cli),
-    el('p', {}, 'claude_desktop_config.json / .mcp.json:'), el('pre', { class: 'cmd', text: json }), copyBtn(json),
+    fold('mcpJson', false, t('mcpOther'), el('p', { class: 'hint', text: 'claude_desktop_config.json / .mcp.json' }), el('pre', { class: 'cmd', text: json }), el('div', {}, copyBtn(json))),
     el('p', { class: 'muted', text: 'PZ Server Studio ' + S.init.version + ' · schema ' + S.init.schemaVersion }),
     el('div', { class: 'update-row' },
       el('button', { class: 'btn sm', type: 'button', text: t('updateCheckNow'), onclick: () => checkUpdate(true) }),

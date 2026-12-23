@@ -153,7 +153,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .connect-cmd { display: block; margin-top: 4px; white-space: pre-wrap; word-break: break-all; user-select: all; color: var(--muted); }
 .world-backup .hint { margin: 0; }
 .srv-sec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; display: grid; gap: 8px; }
-.srv-sec h4 { margin: 0; }
+.srv-sec h4, .srv-sec > .hint { margin: 0; }
+dialog .panel.fold { margin-top: 12px; }
+[role=tabpanel] > .srv-sec:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
 #consoleMain > .banner { margin-bottom: 12px; }
 table.list td b + .badge { margin-left: 8px; }
 a.btn { text-decoration: none; }

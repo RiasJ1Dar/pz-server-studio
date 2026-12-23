@@ -27,12 +27,14 @@ T.run(async () => {
   T.check('another file is refused in words', bad === App.S.texts.err['bundle.bad'], bad);
 
   const open = async () => { T.$('dlg').close(); ServersView.open(); await T.sleep(200); };
+  const part = async n => { body.querySelectorAll('.tabbar button')[n].click(); await T.sleep(100); };
   await open(); await T.shot('servers');
+  await part(1); await T.shot('servers-own'); await part(0);
   input(0).value = 'fresh'; press(App.t('srvCreate'));
   await T.wait('created', () => App.S.server === 'fresh');
-  await open(); input(1).value = 'copy'; press(App.t('srvCopyBtn'));
+  await open(); await part(1); input(0).value = 'copy'; press(App.t('srvCopyBtn'));
   await T.wait('copied', () => App.S.server === 'copy');
-  await open(); input(2).value = 'named'; press(App.t('srvRenameBtn'));
+  await open(); input(1).value = 'named'; press(App.t('srvRenameBtn'));
   await T.wait('renamed', () => App.S.server === 'named');
   await open(); press(App.t('srvDeleteBtn', 'named'));
   await T.wait('deleted', () => App.S.server !== 'named' && !App.S.servers.includes('named'));
