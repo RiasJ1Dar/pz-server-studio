@@ -66,6 +66,7 @@ public sealed partial class Bridge
                 "downloadSteamCmd" => await DownloadSteamCmdAsync(),
                 "rcon" => await RconStateAsync(p),
                 "rconAction" => await RconActionAsync(p),
+                "modNews" => await ModNewsAsync(p),
                 "connectCheck" => await ConnectCheckAsync(p),
                 "connectFirewall" => await ConnectFirewallAsync(p),
                 "connectRouter" => await ConnectRouterAsync(p),
@@ -98,6 +99,9 @@ public sealed partial class Bridge
         "serverCopy" => ServerCopy(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>(), p["world"]?.GetValue<bool>() ?? false),
         "serverRename" => ServerRename(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>()),
         "serverDelete" => ServerDelete(p["name"]!.GetValue<string>(), p["world"]?.GetValue<bool>() ?? false),
+        "bundleSave" => BundleSave(p),
+        "bundleOpen" => BundleOpen(p),
+        "bundleCreate" => BundleCreate(p["name"]!.GetValue<string>()),
         "validate" => Validate(p),
         "save" => Save(p),
         "backups" => ListBackups(p["server"]!.GetValue<string>()),
@@ -926,8 +930,7 @@ public sealed class Settings
     public bool? UpdateCheck { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "settings.json");
+    private static string FilePath => Path.Combine(AppPaths.Data, "settings.json");
 
     public static Settings Load()
     {

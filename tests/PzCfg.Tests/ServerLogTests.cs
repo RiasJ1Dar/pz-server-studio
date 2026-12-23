@@ -55,6 +55,11 @@ public class ServerLogTests
             Assert.Equal(3, ServerLog.Tail(dir, filter: LogFilter.Errors).Entries.Count);
             Assert.Equal(["Rabbit Hash, KY [B42+ Update]", "CoolMod"], ServerLog.Tail(dir, filter: LogFilter.Mods).Entries.Select(x => x.Mod));
             Assert.Equal(2, ServerLog.Tail(dir, max: 2).Entries.Count);
+            // A server hosted from the game writes its own file; the newer of the two is shown.
+            File.WriteAllLines(Path.Combine(dir, ServerLog.HostFileName), Sample[..1]);
+            File.SetLastWriteTimeUtc(Path.Combine(dir, ServerLog.HostFileName), DateTime.UtcNow.AddMinutes(1));
+            Assert.Single(ServerLog.Tail(dir).Entries);
+            File.Delete(Path.Combine(dir, ServerLog.HostFileName));
             var cut = ServerLog.Tail(dir, maxBytes: 300);
             Assert.True(cut.Truncated);
             Assert.Equal("done", cut.Entries[^1].Text);

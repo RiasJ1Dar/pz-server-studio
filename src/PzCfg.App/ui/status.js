@@ -27,6 +27,7 @@ window.ServerStatus = (() => {
 
   function take(s) {
     Z.state = s;
+    window.ModNews?.running(s.running);
     if (s.running) {
       if (Z.starting) Z.seen = true;
       // Without RCON nothing tells when the start is over.
@@ -133,6 +134,7 @@ window.ServerStatus = (() => {
     serverChanged: () => {
       if (Z.server !== A.S.server) Object.assign(Z, { server: A.S.server, state: null, starting: 0, seen: false, stopping: 0 });
       paint();
+      window.ModNews?.serverChanged();
       if (active()) refresh();
     },
   };

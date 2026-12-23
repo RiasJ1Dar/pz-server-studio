@@ -2,6 +2,9 @@ using System.Management;
 
 namespace PzCfg.Core;
 
+/// <summary>A server's process: when it was started, and who hosts it from the game (null: a dedicated server).</summary>
+public sealed record RunningServer(int Pid, string? Host, DateTime Started);
+
 /// <summary>Finds a running server (dedicated or hosted from the game) that uses a given profile and server name.</summary>
 public static class ServerProcess
 {
@@ -11,6 +14,21 @@ public static class ServerProcess
     /// <summary>The player hosting the server from the game (Host): CoopMaster starts it with -coop -adminusername &lt;name&gt;; null for a dedicated server.</summary>
     public static string? HostPlayer(string profileDir, string server) =>
         Scan(profileDir, server).Select(x => HostOf(x.Cmd)).FirstOrDefault(h => h is not null);
+
+    /// <summary>The running server of this profile and name, or null.</summary>
+    public static RunningServer? Running(string profileDir, string server)
+    {
+        foreach (var (pid, cmd) in Scan(profileDir, server))
+        {
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById(pid);
+                return new RunningServer(pid, HostOf(cmd), p.StartTime);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        }
+        return null;
+    }
 
     public static string? HostOf(string cmd)
     {

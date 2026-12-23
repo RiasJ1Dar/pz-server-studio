@@ -12,6 +12,9 @@ window.chrome.webview.addEventListener('message', e => {
   if (m.error !== undefined && m.error !== null) w.reject(new Error(m.error)); else w.resolve(m.result);
 });
 function call(method, params = {}) {
+  // The window tests (tests/ui) answer some requests themselves, e.g. a server's state without a server.
+  const fake = window.__fake?.[method];
+  if (fake) return Promise.resolve().then(() => fake(params));
   return new Promise((resolve, reject) => {
     const id = ++seq;
     waits.set(id, { resolve, reject });
@@ -97,6 +100,7 @@ function applyTexts() {
   if (window.PlayersView) window.PlayersView.texts();
   if (window.ConsoleView) window.ConsoleView.texts();
   if (window.ServerStatus) window.ServerStatus.paint();
+  if (window.ModNews) window.ModNews.texts();
 }
 
 // ---------- start ----------
@@ -690,7 +694,9 @@ document.addEventListener('keydown', e => {
 });
 
 window.App = {
-  S, call, t, el, icon, toast, guard, updateSave, $, showView, confirmLeave, dirtyCount, paintSaveHint,
+  S, call, t, el,
+  optionName: (kind, key) => S.byId.get(kind + ':' + key)?.name ?? key,
+  icon, toast, guard, updateSave, $, showView, confirmLeave, dirtyCount, paintSaveHint,
   // A preset's values as unsaved changes (checked by the program already); returns how many options change.
   applyPending: changes => {
     let n = 0;

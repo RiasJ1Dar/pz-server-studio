@@ -29,6 +29,13 @@ public sealed class MainWindow : Window
         {
             if (icon is not null) Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         }
+        if (HiddenTest)
+        {
+            // Window tests run beside the user's work: off the screen, without taking the focus.
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = Top = -20000;
+            ShowActivated = ShowInTaskbar = false;
+        }
         Content = _web;
         _bridge = new Bridge(options, this);
         Loaded += async (_, _) => await InitAsync();
@@ -41,12 +48,16 @@ public sealed class MainWindow : Window
         };
     }
 
+    private static bool HiddenTest => Environment.GetEnvironmentVariable("PZCFG_UITEST_HIDDEN") == "1";
+
     private async Task InitAsync()
     {
         try
         {
-            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "WebView2");
-            var env = await CoreWebView2Environment.CreateAsync(null, data);
+            var data = Path.Combine(AppPaths.Data, "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null, data, HiddenTest
+                // Chromium would stop drawing a window nobody can see.
+                ? new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion") : null);
             await _web.EnsureCoreWebView2Async(env);
         }
         catch (WebView2RuntimeNotFoundException)
@@ -100,10 +111,31 @@ public sealed class MainWindow : Window
         if (Environment.GetEnvironmentVariable("PZCFG_UITEST") is { Length: > 0 } test && File.Exists(test))
         {
             // The test script names its steps in document.title; the window shows it, so a screenshot tool can wait for it.
-            core.DocumentTitleChanged += (_, _) => Title = "PZ Server Studio · " + core.DocumentTitle;
+            core.DocumentTitleChanged += async (_, _) =>
+            {
+                Title = "PZ Server Studio · " + core.DocumentTitle;
+                await UiTestStepAsync(core, test, core.DocumentTitle);
+            };
             core.NavigationCompleted += async (_, _) => await RunUiTestAsync(core, test);
         }
         _web.Source = new Uri(Origin + "index.html");
+    }
+
+    /// <summary>Steps a test asks for by title: "size:900x650" resizes the window, "shot:name" saves a picture next to the script; "done:..." tells it is ready.</summary>
+    private async Task UiTestStepAsync(CoreWebView2 core, string script, string title)
+    {
+        if (title.StartsWith("size:", StringComparison.Ordinal) && title[5..].Split('x') is [var w, var h])
+        {
+            Width = double.Parse(w, System.Globalization.CultureInfo.InvariantCulture);
+            Height = double.Parse(h, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else if (title.StartsWith("shot:", StringComparison.Ordinal))
+        {
+            using var png = File.Create(Path.Combine(Path.GetDirectoryName(script)!, Path.GetFileName(title[5..]) + ".png"));
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png);
+        }
+        else return;
+        await core.ExecuteScriptAsync("document.title = 'done:' + document.title");
     }
 
     /// <summary>

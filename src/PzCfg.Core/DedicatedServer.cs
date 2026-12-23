@@ -32,8 +32,7 @@ public static class DedicatedServer
     public const string SteamCmdZipUrl = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip";
 
     /// <summary>Where the app puts steamcmd when it downloads it.</summary>
-    public static string DefaultSteamCmdDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "steamcmd");
+    public static string DefaultSteamCmdDir => Path.Combine(AppPaths.Data, "steamcmd");
 
     public static bool IsInstall(string? dir) => dir is not null &&
         File.Exists(Path.Combine(dir, "java", "projectzomboid.jar")) &&

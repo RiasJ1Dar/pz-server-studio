@@ -125,6 +125,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .srv-chip.running .led { background: var(--ok); }
 .srv-chip.starting .led, .srv-chip.stopping .led, .srv-chip.quiet .led { background: var(--warn); }
 .srv-chip.quiet { color: var(--text); }
+.srv-chip.late { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.srv-chip.late svg { width: 14px; height: 14px; }
 .menu {
   position: fixed; inset: auto; margin: 0; min-width: 260px; max-width: 420px; padding: 6px; border-radius: var(--r);
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); box-shadow: var(--shadow);
@@ -152,6 +154,11 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .world-backup .hint { margin: 0; }
 .srv-sec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; display: grid; gap: 8px; }
 .srv-sec h4 { margin: 0; }
+#consoleMain > .banner { margin-bottom: 12px; }
+table.list td b + .badge { margin-left: 8px; }
+a.btn { text-decoration: none; }
+.kick-reason { display: grid; gap: 6px; margin: 12px 0; }
+.bundle-mods { max-height: 34vh; overflow: auto; }
 .srv-sec input[type=text] { flex: 1; min-width: 220px; }
 .target-seg button { white-space: nowrap; }
 .path {

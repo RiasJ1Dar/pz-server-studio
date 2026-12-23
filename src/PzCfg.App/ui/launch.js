@@ -52,6 +52,7 @@ window.LaunchView = (() => {
         L.result = r;
         L.state = r.state;
         toast(r.ok ? t('launchUpdated') : t('launchUpdateFailed'), !r.ok);
+        window.ModNews.check();
       }
     } finally {
       L.busy = false;
@@ -155,13 +156,21 @@ window.LaunchView = (() => {
     const failed = new Map((L.result?.items ?? []).filter(i => !i.ok).map(i => [i.id, i.message]));
     main.append(panel(t('launchWorkshop', s.workshop.length),
       !s.workshop.length ? el('p', { class: 'hint', text: t('launchNoWorkshop') })
-        : el('div', { class: 'launch-items' }, ...s.workshop.map(id => el('span', {
-          class: 'badge ' + (failed.has(id) ? 'err' : present.has(id) ? 'ok' : 'warn'),
-          title: failed.get(id) ?? (present.has(id) ? s.workshopDir + '\\' + id : t('launchNotDownloaded')),
-          text: id }))),
+        : el('div', { class: 'launch-items' }, ...s.workshop.map(id => {
+          const news = window.ModNews.of(id);
+          const late = news && ['restart', 'old', 'gone'].includes(news.status);
+          return el('span', {
+            class: 'badge ' + (failed.has(id) ? 'err' : present.has(id) && !late ? 'ok' : 'warn'),
+            title: failed.get(id) ?? [id, news && news.status !== 'gone' ? window.ModNews.hint(news) : null,
+              present.has(id) ? s.workshopDir + '\\' + id : t('launchNotDownloaded')].filter(Boolean).join('\n'),
+            text: (news?.title ?? id) + (late ? ' · ' + t('modNews_' + news.status) : '') });
+        })),
+      s.workshop.length && window.ModNews.checked ? el('p', { class: 'hint', text: t('modNewsHint') }) : null,
       el('div', { class: 'row' },
         el('button', { class: 'btn', type: 'button', disabled: L.busy || !s.installOk || !s.steamCmd || !s.workshop.length, onclick: update },
-          icon('refresh'), el('span', { text: L.busy ? t('launchUpdating') : t('launchUpdateNow') }))),
+          icon('refresh'), el('span', { text: L.busy ? t('launchUpdating') : t('launchUpdateNow') })),
+        el('button', { class: 'btn ghost', type: 'button', disabled: window.ModNews.busy || !s.workshop.length, onclick: () => window.ModNews.check(true) },
+          icon('search'), el('span', { text: t(window.ModNews.busy ? 'modNewsChecking' : 'modNewsCheck') }))),
       L.logFor === 'mods' && (L.log.length || L.busy) ? logBox() : null,
       L.result?.synced?.length ? el('p', { class: 'hint', text: t('launchSynced', L.result.synced.length) }) : null));
 

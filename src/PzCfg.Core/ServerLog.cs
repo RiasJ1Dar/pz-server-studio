@@ -16,15 +16,22 @@ public sealed record LogTail(string Path, bool Exists, long Size, DateTime? Modi
 public enum LogFilter { All, Errors, Mods }
 
 /// <summary>
-/// The dedicated server's log, &lt;profile&gt;\server-console.txt (the game's server writes it there because of
-/// -cachedir; a server hosted from the game writes the same file). Lines look like
+/// The server's log: a dedicated server writes &lt;profile&gt;\server-console.txt (because of -cachedir), one hosted from
+/// the game &lt;profile&gt;\coop-console.txt; the one written last is shown. Lines look like
 /// <c>ERROR: Lua          f:0 st:1,234&gt; text</c>; lines without that prefix continue the entry above.
 /// </summary>
 public static class ServerLog
 {
     public const string FileName = "server-console.txt";
 
-    public static string PathOf(string profileDir) => System.IO.Path.Combine(profileDir, FileName);
+    public const string HostFileName = "coop-console.txt";
+
+    public static string PathOf(string profileDir)
+    {
+        var own = System.IO.Path.Combine(profileDir, FileName);
+        var host = System.IO.Path.Combine(profileDir, HostFileName);
+        return File.Exists(host) && (!File.Exists(own) || File.GetLastWriteTimeUtc(host) > File.GetLastWriteTimeUtc(own)) ? host : own;
+    }
 
     private static readonly Regex Head = new(@"^(LOG|WARN|ERROR|DEBUG|TRACE|INFO|SEVERE)\s*:\s*(\S+)\s+(?:f:\d+\s*)?(?:st:[\d,]+\s*)?(?:at\s+(.*?))?\s*>\s?(.*)$");
     // Lua of a mod: "at Lua((MOD:Rabbit Hash, KY [B42+ Update])).File.lua"; the game's own Lua is "Lua(Vanilla)".

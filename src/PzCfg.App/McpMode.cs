@@ -180,6 +180,48 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate) return Manage(() => { ServerManage.Copy(ctx.Workspace.ProfileDir, from, to, world); return new { ok = true, server = to, servers = ctx.Workspace.Servers() }; });
     }
 
+    private string BundleOp(Func<object> f)
+    {
+        try { return Manage(f); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("bundle.", StringComparison.Ordinal))
+        {
+            throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+        }
+    }
+
+    [McpServerTool(Name = "export_server", Destructive = false)]
+    [Description("Saves a server's settings, mod list, spawn regions and own spawn points into one .pzserver file, to move it to another computer or give it to a friend. " +
+                 "Left out: passwords, the Discord token, the webhook and the announced address (listed in leftOut), the world and the players. " +
+                 "mentions lists options whose text contains one of the passwords, e.g. a welcome message: warn the user before the file is shared.")]
+    public string ExportServer([Description("Server name")] string name, [Description("Full path of the file to write; must not exist yet")] string path)
+    {
+        lock (ctx.Gate) return BundleOp(() =>
+        {
+            var full = Path.GetFullPath(path.EndsWith(ServerBundle.Extension, StringComparison.OrdinalIgnoreCase) ? path : path + ServerBundle.Extension);
+            if (File.Exists(full)) throw new McpException("The file exists already: " + full);
+            var ws = ctx.Workspace;
+            var r = ServerBundle.Save(ws.Open(name), ws.GameDir, ws.AllMods(), ws.GameVersion.ToString(), Program.AppVersion);
+            ServerConfig.WriteAtomic(full, new System.Text.UTF8Encoding(false).GetBytes(r.Text));
+            return new { ok = true, path = full, leftOut = r.LeftOut, mentions = r.Mentions, skippedRegions = r.SkippedRegions };
+        });
+    }
+
+    [McpServerTool(Name = "import_server", Destructive = false)]
+    [Description("Makes a new server from a .pzserver file (export_server or the app). Only plain values are read from it, never code. It gets no passwords: set them afterwards. missingMods lists the server's mods this computer does not have, with their Workshop ids.")]
+    public string ImportServer([Description("Full path of the .pzserver file")] string path, [Description("Name of the new server; default: the name in the file, with a number when taken")] string? name = null)
+    {
+        lock (ctx.Gate) return BundleOp(() =>
+        {
+            if (!File.Exists(path)) throw new McpException("No such file: " + path);
+            var ws = ctx.Workspace;
+            var b = ServerBundle.Load(path);
+            var to = name ?? ServerManage.FreeName(ws.ProfileDir, b.Name);
+            ServerManage.Create(ws.ProfileDir, to, b);
+            var all = ws.AllMods(refresh: true);
+            return new { ok = true, server = to, gameVersion = b.GameVersion, missingMods = b.Mods.Where(m => ServerMods.Find(all, m.Id) is null), servers = ws.Servers() };
+        });
+    }
+
     [McpServerTool(Name = "rename_server", Destructive = true)]
     [Description("Gives a stopped server a new name together with its world, players' database and this program's backups (the game's own rename would leave the world behind). The settings are backed up first.")]
     public string RenameServer([Description("Current name")] string from, [Description("New name")] string to)
@@ -592,6 +634,28 @@ public sealed class PzTools(McpContext ctx)
                 plan = ModsApi.View(res.Plan, texts),
                 note = res.Ok ? "Takes effect on the next server start." : "Nothing was written.",
             });
+        }
+    }
+
+    [McpServerTool(Name = "check_workshop_news", ReadOnly = true, Idempotent = true)]
+    [Description("Compares the server's WorkshopItems= with the Workshop (asks Steam's public list; only the item numbers are sent). Status per item: current; " +
+        "restart = updated after the running server was started, so players with the new version are refused until the server is restarted; old = the files on the disk are older; " +
+        "missing = not downloaded; gone = removed, hidden or for friends only. comparedWith: server (the dedicated server's files) or game (Steam's files of the game, for Host).")]
+    public async Task<string> CheckWorkshopNews([Description("Server name; default: the first server")] string? server = null)
+    {
+        ServerConfig cfg;
+        LaunchOptions o;
+        lock (ctx.Gate) { cfg = Open(server); o = Launcher.Options(Settings.Load(), ctx.Install, ctx.SteamCmd); }
+        var ids = DedicatedServer.WorkshopIds(cfg).Distinct().ToList();
+        try
+        {
+            using var http = AppUpdate.NewClient(Program.AppVersion);
+            var (items, where, run) = ModNews.Of(cfg, ids, await WorkshopNews.AskAsync(http, ids), o.InstallDir);
+            return Json(new { server = cfg.Name, running = run is not null, comparedWith = where, items });
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            throw new McpException("Steam did not answer: " + ex.Message);
         }
     }
 

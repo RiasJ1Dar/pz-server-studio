@@ -3,8 +3,8 @@
 // The left half of the "Server" view: the running server's remote console (RCON) — who is online, messages, kick, save, stop, any command.
 window.ConsoleView = (() => {
   const A = window.App;
-  const { t, el, icon, call, guard, toast } = A;
-  const C = { state: null, server: null, log: [], busy: false, message: '', reason: '', command: '',
+  const { t, el, icon, call, guard, toast, $ } = A;
+  const C = { state: null, server: null, log: [], busy: false, message: '', command: '',
     slog: null, slogFilter: localStorage.getItem('slogFilter') || 'mods' };
 
   async function ensure(force = false) {
@@ -69,6 +69,20 @@ window.ConsoleView = (() => {
     if (C.log.length > 200) C.log.splice(0, C.log.length - 200);
   }
 
+  // Who is kicked is clear from the button; why is asked only then.
+  function askKick(name) {
+    const reason = el('input', { type: 'text', maxlength: '200', placeholder: t('rcReasonExample'), id: 'kickReason' });
+    const kick = () => { $('dlg').close(); run('kick', { user: name, text: reason.value.trim() }, t('rcKicked', name)); };
+    reason.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); kick(); } });
+    $('dlgBody').replaceChildren(
+      el('h3', { text: t('rcKickTitle', name) }),
+      el('p', { class: 'hint', text: t('rcKickConfirm') }),
+      el('label', { class: 'kick-reason' }, el('span', { text: t('rcReason') }), reason),
+      el('div', { class: 'row' }, el('button', { class: 'btn danger', type: 'button', onclick: kick }, icon('x'), el('span', { text: t('rcKick') }))));
+    $('dlg').showModal();
+    reason.focus();
+  }
+
   async function run(action, params, done) {
     if (C.busy) return null;
     C.busy = true; render();
@@ -103,6 +117,7 @@ window.ConsoleView = (() => {
     const s = C.state;
     main.append(el('h2', {}, t('viewConsole'), el('span', { class: 'sub', text: A.S.server ?? '' })));
     main.append(el('p', { class: 'hint', text: t('rcIntro') }));
+    main.append(...window.ModNews.banners());
     if (!s) return;
 
     const ready = s.running && s.connected;
@@ -133,15 +148,11 @@ window.ConsoleView = (() => {
 
     // Players online
     const players = s.players ?? [];
-    const reason = el('input', { type: 'text', value: C.reason, placeholder: t('rcReason'), 'aria-label': t('rcReason') });
-    reason.addEventListener('input', e => { C.reason = e.target.value; });
     main.append(panel(t('rcOnline', players.length),
-      players.length ? el('div', { class: 'row' }, reason) : null,
       players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
         el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
-        el('td', { class: 'actions' }, el('button', {
-          class: 'btn sm danger', type: 'button', disabled: C.busy || s.host === name, title: s.host === name ? t('rcHostHint') : null,
-          onclick: () => { if (confirm(t('rcKickConfirm', name))) run('kick', { user: name, text: C.reason }, t('rcKicked', name)); },
+        el('td', { class: 'actions' }, s.host === name ? null : el('button', {
+          class: 'btn sm danger', type: 'button', disabled: C.busy, onclick: () => askKick(name),
         }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: t('rcNobody') })));
 
     // Message to everyone

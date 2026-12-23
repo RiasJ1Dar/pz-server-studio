@@ -73,6 +73,15 @@ public static class ServerManage
     public static bool Exists(string profile, string name) =>
         SettingsFiles(profile, name).Any(File.Exists) || Directory.Exists(WorldDir(profile, name)) || DbFiles(profile, name).Any();
 
+    /// <summary>The name itself when a new server can have it, else the first free one of name2, name3...; "server" for a name the game would not take.</summary>
+    public static string FreeName(string profile, string name)
+    {
+        if (NameError(name, profile) is not null) name = "server";
+        var free = name;
+        for (var i = 2; Exists(profile, free) || File.Exists(SettingsFiles(profile, free)[3]); i++) free = name + i.ToString(CultureInfo.InvariantCulture);
+        return free;
+    }
+
     private static void CheckNew(string profile, string name)
     {
         if (NameError(name, profile) is { } e) throw new InvalidOperationException(e);
@@ -109,6 +118,31 @@ public static class ServerManage
             Write(files[1], SandboxText(schema), written);
             Write(files[2], Spawns.WriteRegions(DefaultRegions(gameDir)), written);
         }
+        catch
+        {
+            foreach (var f in written) File.Delete(f);
+            throw;
+        }
+    }
+
+    /// <summary>A new server from a file saved on this or another computer (<see cref="ServerBundle"/>).</summary>
+    public static void Create(string profile, string name, ServerBundle bundle)
+    {
+        CheckNew(profile, name);
+        var files = SettingsFiles(profile, name);
+        var regions = bundle.RegionsFor(name);
+        var outputs = new List<(string Path, string Text)>
+        {
+            (files[0], bundle.IniText()),
+            (files[1], bundle.SandboxText()),
+            (files[2], Spawns.WriteRegions(regions)),
+        };
+        outputs.AddRange(regions.Where(r => r.ServerFile is not null)
+            .Select(r => (Path.Combine(ServerDir(profile), r.ServerFile!), Spawns.WritePoints(r.Professions))));
+        if (outputs.Any(o => File.Exists(o.Path))) throw new InvalidOperationException("server.exists");
+        Directory.CreateDirectory(ServerDir(profile));
+        var written = new List<string>();
+        try { foreach (var (p, t) in outputs) Write(p, t, written); }
         catch
         {
             foreach (var f in written) File.Delete(f);

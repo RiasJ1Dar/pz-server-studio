@@ -22,8 +22,7 @@ public static class WorldEditorBundle
     public const string ExeName = "PzWorldEditor.exe";
 
     /// <summary>Default place: %LOCALAPPDATA%\PzServerConfig\WorldEditor (versions side by side).</summary>
-    public static string DefaultRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "WorldEditor");
+    public static string DefaultRoot => Path.Combine(AppPaths.Data, "WorldEditor");
 
     /// <param name="open">Opens the embedded exe (e.g. Assembly.GetManifestResourceStream("worlded/PzWorldEditor.exe")).</param>
     /// <param name="version">The editor's version, known at build time (e.g. "0.5.0").</param>
