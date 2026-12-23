@@ -217,12 +217,19 @@ window.WorldView = (() => {
     if (s.reset) box.append(el('button', { class: 'btn warn sm', type: 'button', disabled: W.busy,
       title: t('worldResetTitle', s.reset.mods.join(', '), s.reset.added.length, s.reset.chunks), onclick: resetWorld }, icon('refresh'), el('span', { text: t('worldResetBtn') })));
     box.append(el('span', { class: 'grow' }));
-    box.append(el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, title: t('worldWorkTitle', s.editor.work ?? '—'), onclick: pickWork },
-      icon('folder'), el('span', { text: t('worldWorkChange') })));
-    if (s.world) box.append(
-      el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: s.worldDir, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
-      el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, title: t('worldSaveIntro'), onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') })));
-    else box.append(el('span', { class: 'hint', text: t('worldNone') }));
+    // The world itself and the editor's folder: seldom needed, so in a menu over the line.
+    const item = (name, text, title, onclick, cls = null) => el('button', { type: 'button', class: cls, disabled: W.busy, title, onclick: () => { menu.hidePopover(); onclick(); } }, icon(name), el('span', { text }));
+    const menu = el('div', { id: 'worldMenu', class: 'menu', popover: 'auto' },
+      el('div', { class: 'menu-head' }, el('span', { text: t(s.world ? 'worldFolder' : 'worldNone') }), s.world ? el('code', { text: s.worldDir }) : null),
+      s.world ? item('save', t('worldCopy'), s.worldDir, copyWorld) : null,
+      s.world ? item('refresh', t('worldNew'), t('worldSaveIntro'), newWorld, 'danger') : null,
+      item('folder', t('worldWorkChange'), t('worldWorkTitle', s.editor.work ?? '—'), pickWork));
+    const open = el('button', { class: 'btn sm', type: 'button', popovertarget: 'worldMenu' }, icon('more'), el('span', { text: t('worldMenu') }));
+    menu.addEventListener('beforetoggle', () => {
+      const r = open.getBoundingClientRect();
+      Object.assign(menu.style, { top: 'auto', left: 'auto', bottom: innerHeight - r.top + 6 + 'px', right: document.documentElement.clientWidth - r.right + 'px' });
+    });
+    box.append(open, menu);
     // Mods on the server that get in each other's way on the map (the editor works it out)
     if (s.conflicts?.length) box.append(el('div', { class: 'ws-conflicts' },
       el('b', { text: '⚠ ' + t('worldConflicts', s.conflicts.length) }),

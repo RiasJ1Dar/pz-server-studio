@@ -129,7 +129,7 @@ window.ConsoleView = (() => {
     else main.append(stoppedPanel(s));
 
     // Any command (advanced mode), with what was sent and answered.
-    if (ready && A.S.mode === 'advanced') main.append(commandPanel());
+    if (ready) main.append(A.S.mode === 'advanced' ? commandPanel() : A.fold('command', false, t('rcCommand'), el('p', { class: 'hint', text: t('rcCommandAdvanced') })));
     main.append(logPanel());
     if (C.log.length) {
       main.append(A.fold('rcLog', false, t('rcLog'), el('div', { class: 'rc-log', role: 'log' }, ...C.log.slice().reverse().map(l =>

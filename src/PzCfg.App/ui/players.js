@@ -41,7 +41,7 @@ window.PlayersView = (() => {
     return sel;
   }
 
-  const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h3', {}, ...[].concat(title)), ...kids);
+  const panel = (title, ...kids) => el('div', { class: 'panel' }, title ? el('h3', {}, ...[].concat(title)) : null, ...kids);
 
   function playersPanel(ro) {
     const s = P.state;
@@ -81,11 +81,11 @@ window.PlayersView = (() => {
     } }, name, pw, roleSelect(newRole, id => { role = id; }, ro),
       el('button', { class: 'btn', type: 'submit', disabled: ro }, icon('plus'), el('span', { text: t('plAdd') })));
 
-    return panel([t('plPlayers', s.players.length), search],
+    return panel(s.players.length > 5 || q ? search : '',
       list.length ? el('table', { class: 'list' },
         el('thead', {}, el('tr', {}, ...['plUser', 'plRole', 'plSteamId', 'plLast'].map(k => el('th', { text: t(k) })), el('th', {}))),
         el('tbody', {}, ...rows)) : el('p', { class: 'hint', text: t('plNoPlayers') }),
-      add);
+      A.fold('plAdd', false, t('plAdd'), add));
   }
 
   function rolesPanel(ro) {
@@ -232,7 +232,7 @@ window.PlayersView = (() => {
       } }, ...inputs, el('button', { class: 'btn sm', type: 'submit', disabled: ro, text: t('plBanAdd') }));
     };
     const unban = (action, params) => el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: t('plUnban'), onclick: () => act(action, { ...params, ban: false }) });
-    return panel(t('plBans'),
+    return panel('',
       el('h4', { text: t('plBannedIds', s.bannedIds.length) }),
       s.bannedIds.length ? el('table', { class: 'list' }, el('tbody', {}, ...s.bannedIds.map(b => el('tr', {},
         el('td', { class: 'mono', text: b.steamId }), el('td', { class: 'muted', text: b.reason || '' }), el('td', { class: 'actions' }, unban('banSteamId', { steamId: b.steamId })))))) : el('p', { class: 'hint', text: t('plNoBans') }),
@@ -307,21 +307,26 @@ window.PlayersView = (() => {
 
   function render() {
     const main = A.$('playersMain');
-    if (!main) return;
-    main.replaceChildren();
-    main.append(el('p', { class: 'hint', text: t('plIntro') }));
-    if (A.S.server) main.append(el('div', { class: 'pl-connect' }, el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, el('span', { text: t('connectOpen') }))));
+    if (main) A.redraw(main, () => draw(main));
+  }
+
+  function draw(main) {
     const s = P.state;
-    if (!s) return;
+    const connect = !A.S.server ? null : el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, icon('plug'), el('span', { text: t('connectOpen') }));
+    const about = () => A.fold('plAbout', false, t('plAbout'), el('p', { class: 'hint', text: t('plIntro') }), el('code', { class: 'path', text: s.path }));
+    if (!s) { if (connect) main.append(connect); return; }
     if (!s.exists) {
-      main.append(el('div', { class: 'banner warn', text: t('plNoDb', s.path) }));
+      main.append(el('div', { class: 'panel' }, el('div', { class: 'todo' }, el('span', { text: t('plNoDb') }), connect)), about());
       return;
     }
     const ro = s.running.length > 0;
     if (ro) main.append(el('div', { class: 'banner warn' }, el('span', { text: t('plRunning', s.running.join(', ')) }),
       el('button', { class: 'btn sm', type: 'button', onclick: () => guard(() => ensure(true)) }, icon('refresh'), el('span', { text: t('plRecheck') }))));
-    main.append(playersPanel(ro), rolesPanel(ro), defaultsPanel(ro), bansPanel(ro),
-      el('p', { class: 'hint' }, el('code', { class: 'path', text: s.path })));
+    main.append(A.tabs('players', [
+      { id: 'players', title: t('plPlayers', s.players.length), body: () => playersPanel(ro) },
+      { id: 'roles', title: t('plRoles'), body: () => [rolesPanel(ro), defaultsPanel(ro)] },
+      { id: 'bans', title: t('plBansCount', s.bannedIds.length + s.bannedIps.length), body: () => bansPanel(ro) },
+    ], render, connect), about());
   }
 
   return {

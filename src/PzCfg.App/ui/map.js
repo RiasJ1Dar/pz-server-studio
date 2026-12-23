@@ -447,8 +447,7 @@
 
     // Regions
     const head = el('div', { class: 'panel' },
-      el('h3', {}, t('mapTitle'), el('span', { class: 'muted', text: M.regions.length })),
-      el('code', { class: 'path', title: st.path, text: st.path }));
+      el('h3', { title: st.path }, t('mapTitle'), el('span', { class: 'muted', text: M.regions.length })));
     if (st.error) head.append(el('div', { class: 'banner err', text: t('regionsBroken', st.error) }));
     else if (!st.exists && !M.regions.length) {
       head.append(el('p', { class: 'hint', text: t('mapFileMissing') }));
@@ -504,10 +503,10 @@
       st.professions.map(p => el('option', { value: p.id, text: p.name })));
     filt.value = M.prof;
     side.append(el('div', { class: 'panel' },
-      el('label', { class: 'stack' }, t('profession'), filt),
-      el('p', { class: 'hint', text: t('unemployedHint', `${profName('unemployed')} (unemployed)`) })));
+      el('label', { class: 'stack' }, t('profession'), filt)));
 
-    side.append(el('p', { class: 'hint', style: 'margin:0 4px', text: t('mapHint') }));
+    side.append(window.App.fold('mapHelp', false, t('mapHelp'), el('p', { class: 'hint', text: t('mapHint') }),
+      el('p', { class: 'hint', text: t('unemployedHint', `${profName('unemployed')} (unemployed)`) }), el('code', { class: 'path', title: st.path, text: st.path })));
   }
 
   function actBtn(name, label, fn, disabled = false) {

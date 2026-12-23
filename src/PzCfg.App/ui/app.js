@@ -187,6 +187,22 @@ function fold(key, open, title, ...kids) {
   sum.addEventListener('click', () => { FOLDS[key] = !box.open; });
   return box;
 }
+// Parts of a page side by side, one shown at a time: [{ id, title, body: () => nodes }]. The chosen one stays chosen.
+const TABS = {};
+function tabs(key, items, again, extra) {
+  const cur = items.find(i => i.id === TABS[key]) ?? items[0];
+  const go = i => { TABS[key] = i.id; again(); };
+  const bar = el('div', { class: 'tabbar', role: 'tablist' }, ...items.map((i, n) => el('button', {
+    type: 'button', role: 'tab', class: i === cur ? 'on' : null, 'aria-selected': i === cur ? 'true' : 'false', tabindex: i === cur ? '0' : '-1',
+    'data-fold': 'tab-' + key + (i === cur ? '' : '-' + i.id), text: i.title,
+    onclick: e => { e.currentTarget.dataset.fold = 'tab-' + key; e.currentTarget.focus(); go(i); },
+    onkeydown: e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (d) { e.preventDefault(); e.currentTarget.dataset.fold = 'tab-' + key; go(items[(n + d + items.length) % items.length]); }
+    },
+  })));
+  return el('div', { class: 'tabs' }, el('div', { class: 'tabhead' }, bar, extra), el('div', { role: 'tabpanel' }, ...[cur.body()].flat()));
+}
 function redraw(main, draw) {
   const key = main.contains(document.activeElement) ? document.activeElement.dataset.fold : null;
   const log = main.querySelector('.slog')?.scrollTop ?? 0;
@@ -392,7 +408,13 @@ function renderMain() {
     main.append(el('div', { class: 'banner info' }, el('button', { class: 'btn sm', type: 'button', onclick: () => showView('mods') }, icon('puzzle'), el('span', { text: t('modsGoTo') }))));
   if (!list.length) { main.append(el('div', { class: 'empty', text: '—' })); return; }
   const secName = new Map(S.data.sections.map(s => [s.id, s.name]));
-  for (const o of list) main.append(card(o, words.length ? secName.get(o.section) : null));
+  const show = o => card(o, words.length ? secName.get(o.section) : null);
+  const isLocked = o => S.mode === 'simple' && !!o.lock;
+  const locked = list.filter(isLocked);
+  const free = list.filter(o => !isLocked(o));
+  main.append(...free.map(show));
+  // The simple mode only shows these: under the ones that can be changed.
+  if (locked.length) main.append(fold(words.length ? 'lockedFound' : 'locked', !free.length, t('lockedFold', locked.length), ...locked.map(show)));
 }
 
 const secret = /password|token/i;
@@ -406,12 +428,12 @@ function card(o, sectionLabel) {
     badges.push(el('span', { class: 'badge mod', text: t('fromMod', o.mod) }));
   if (!o.inGameMenu) badges.push(el('span', { class: 'badge', text: t('notInMenu') }));
   if (o.generated) badges.push(el('span', { class: 'badge', text: t('generated') }));
-  if (o.status === 'missing') badges.push(el('span', { class: 'badge warn', text: t('statusMissing') }));
   if (o.status === 'invalid') badges.push(el('span', { class: 'badge err', text: t('statusInvalid') + ': ' + o.value }));
   badges.push(el('span', { class: 'badge chg', 'data-chg': '1', text: t('changed'), hidden: !S.pending.has(o.id) }));
   const locked = S.mode === 'simple' && !!o.lock;
   if (locked) badges.unshift(el('span', { class: 'badge lock', text: t('locked'), title: t('lock_' + o.lock) }));
-  box.append(el('div', { class: 'head' }, el('span', { class: 'name', text: o.name }), el('code', { class: 'key', text: o.key }), badges));
+  box.append(el('div', { class: 'head' }, el('span', { class: 'name', text: o.name, title: o.key }),
+    S.mode === 'simple' && !S.query ? null : el('code', { class: 'key', text: o.key }), badges));
 
   const ctl = el('div', { class: 'ctl' });
   const onValue = v => change(o, v);
@@ -454,7 +476,7 @@ function card(o, sectionLabel) {
   }
   box.append(ctl);
 
-  const descSrc = o.descriptionSource === 'app' ? el('span', { class: 'badge', text: t('descOwn') }) : null;
+  const descSrc = o.descriptionSource === 'app' && S.mode !== 'simple' ? el('span', { class: 'badge', text: t('descOwn') }) : null;
   box.append(el('div', { class: 'desc' }, o.description ?? t('noDesc'), descSrc ? ' ' : null, descSrc));
   box.append(el('div', { class: 'err', hidden: !S.errors.has(o.id), text: S.errors.get(o.id) ?? '' }));
 
@@ -466,6 +488,7 @@ function card(o, sectionLabel) {
     foot.append(el('span', {}, t('default') + ': ', el('code', { text: shown })));
     foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), hidden: isDefault(o), 'data-reset': '1', onclick: () => resetDefault(o) }));
   }
+  if (o.status === 'missing') foot.append(el('span', { title: t('statusMissing'), text: t('missingShort') }));
   if ((o.type === 'integer' || o.type === 'double') && o.min !== undefined && o.max !== undefined)
     foot.append(el('span', { text: `${t('range')}: ${o.min} … ${o.max}` }));
   box.append(foot);
@@ -530,10 +553,10 @@ function paintSaveHint() {
   h.textContent = t(running ? 'hostHintRunning' : 'hostHint');
 }
 
-// The presets belong to the settings; "Save" is of no use on the pages that change no settings, unless something waits for it.
+// The presets belong to the settings; "Save" is there when there is something to save.
 function paintTop() {
   $('presetsBtn').hidden = $('presetsBtn2').hidden = S.view !== 'settings';
-  $('save').hidden = !dirtyCount() && ['server', 'world', 'backups'].includes(S.view);
+  $('save').hidden = !dirtyCount();
 }
 
 function updateSave() {
@@ -722,7 +745,7 @@ document.addEventListener('keydown', e => {
 window.App = {
   S, call, t, el,
   optionName: (kind, key) => S.byId.get(kind + ':' + key)?.name ?? key,
-  icon, toast, guard, updateSave, fold, folds: FOLDS, redraw, $, showView, confirmLeave, dirtyCount, paintSaveHint,
+  icon, toast, guard, updateSave, fold, folds: FOLDS, tabs, picked: TABS, redraw, $, showView, confirmLeave, dirtyCount, paintSaveHint,
   // A preset's values as unsaved changes (checked by the program already); returns how many options change.
   applyPending: changes => {
     let n = 0;

@@ -78,6 +78,9 @@ window.ModsView = (() => {
 
   const srcLabel = s => t(s === 'workshop' ? 'modsSourceWorkshop' : s === 'upload' ? 'modsSourceUpload' : 'modsSourceLocal');
 
+  // Where a mod comes from, for the tooltip: nobody reads it on every row.
+  const about = m => srcLabel(m.source) + (m.workshopId ? ' ' + m.workshopId : '');
+
   // ---------- left: installed mods ----------
   function renderSide() {
     const side = $('modsSide');
@@ -114,8 +117,8 @@ window.ModsView = (() => {
       const cb = el('input', { type: 'checkbox', checked: on, 'aria-label': (on ? t('modsRemoveMod') : t('modsAdd')) + ': ' + m.name });
       cb.indeterminate = auto;
       cb.addEventListener('change', e => toggle(m.id, e.target.checked));
-      const badges = [el('span', { class: 'badge', text: srcLabel(m.source) })];
-      if (m.workshopId) badges.push(el('code', { text: m.workshopId }));
+      const badges = [];
+      if (m.source !== 'workshop') badges.push(el('span', { class: 'badge', text: srcLabel(m.source) }));
       if (m.maps.length) badges.push(el('span', { class: 'badge', title: m.maps.join(', '), text: t('modsMapBadge') }));
       if (active.has(m.id)) badges.push(el('span', { class: 'badge ok', text: t('modsActive') }));
       if (m.oldLayout) badges.push(el('span', { class: 'badge err', text: 'Build 41' }));
@@ -123,7 +126,7 @@ window.ModsView = (() => {
       if (auto) badges.push(el('span', { class: 'badge chg', text: t('modsWillAdd') }));
       list.append(el('li', {
         class: 'modrow' + (on ? ' on' : ''),
-        title: m.require.length ? t('modsRequires', m.require.join(', ')) : m.root,
+        title: [m.require.length ? t('modsRequires', m.require.join(', ')) : null, about(m), m.root].filter(Boolean).join('\n'),
         onclick: e => { if (e.target !== cb) { cb.checked = !cb.checked; toggle(m.id, cb.checked); } },
       }, cb, el('span', { class: 'nm', text: m.name }), el('div', { class: 'sub' }, el('code', { text: m.id }), ...badges)));
     }
@@ -161,8 +164,15 @@ window.ModsView = (() => {
       notesFor.get(n.modId).push(n);
     }
 
-    main.append(el('h2', {}, t('modsServer'), el('span', { class: 'sub', text: String(p.mods.length) })));
-    main.append(el('p', { class: 'muted', text: t('modsOrderHint') }));
+    const serious = p.notes.filter(n => n.level !== 'info');
+    main.append(el('h2', {}, t('modsServer'), el('span', { class: 'sub', text: String(p.mods.length) }),
+      serious.length ? el('span', { class: 'badge ' + (serious.some(n => n.level === 'error') ? 'err' : 'warn'), text: t('modsNotesCount', serious.length) })
+        : p.mods.length ? el('span', { class: 'badge ok', text: t('modsNoNotes') }) : null));
+    // A mod's own remarks are in its row; here only those about mods that are not in the list.
+    const rest = serious.filter(n => !p.mods.includes(n.modId));
+    if (rest.length) main.append(el('div', { class: 'panel' }, el('div', { class: 'notes' }, rest.map(n =>
+      el('div', { class: 'note ' + n.level }, el('b', { text: (mods.get(n.modId)?.name ?? n.modId) + ': ' }), n.text)))));
+    if (p.mods.length > 1) main.append(el('p', { class: 'hint', text: t('modsOrderHint') }));
     if (!p.mods.length) main.append(el('div', { class: 'empty', text: t('modsEmpty') }));
     const ol = el('ol', { class: 'srvmods' });
     p.mods.forEach((id, i) => {
@@ -174,10 +184,9 @@ window.ModsView = (() => {
       ol.append(el('li', { class: 'srvmod' + (own ? '' : ' auto') + (bad ? ' bad' : '') },
         el('span', { class: 'no', text: String(i + 1) }),
         el('div', { class: 'head' },
-          el('span', { class: 'nm', text: m?.name ?? id }),
-          el('code', { text: id }),
-          m ? el('span', { class: 'badge', text: srcLabel(m.source) }) : null,
-          m?.workshopId ? el('code', { text: m.workshopId }) : null,
+          el('span', { class: 'nm', text: m?.name ?? id, title: m ? about(m) : null }),
+          m && m.name !== id ? el('code', { text: id }) : null,
+          m && m.source !== 'workshop' ? el('span', { class: 'badge', text: srcLabel(m.source) }) : null,
           m?.maps.length ? el('span', { class: 'badge', title: m.maps.join(', '), text: t('modsMapBadge') + ': ' + m.maps.join(', ') }) : null),
         el('div', { class: 'acts' },
           el('button', { class: 'btn icon ghost', type: 'button', title: t('moveUp'), 'aria-label': t('moveUp'), disabled: !own || k <= 0, onclick: () => move(id, -1) }, icon('up')),
@@ -188,8 +197,7 @@ window.ModsView = (() => {
     main.append(ol);
 
     // What the app fills in by itself.
-    const auto = el('div', { class: 'panel' },
-      el('h3', { text: t('modsAuto') }),
+    const auto = A.fold('modsAuto', false, [t('modsAuto'), el('span', { class: 'muted', text: 'WorkshopItems, Map' })],
       el('div', {}, el('code', { text: 'WorkshopItems' })), el('code', { class: 'val', text: p.workshopItems || '—' }),
       el('p', { class: 'hint', text: t('modsWorkshopItems') }),
       el('div', {}, el('code', { text: 'Map' })), el('code', { class: 'val', text: p.map }),
@@ -204,16 +212,9 @@ window.ModsView = (() => {
       main.append(el('div', { class: 'panel' },
         el('label', { class: 'check' }, cb, el('span', { text: t('modsCopy') })),
         el('p', { class: 'hint', text: t('modsCopyHint', st.profile + '\\mods') }),
-        el('ul', { class: 'copies' }, p.copies.map(c => el('li', {},
-          el('code', { text: c.modId }), ' → ', el('code', { text: c.to }), c.exists ? el('span', { class: 'muted', text: ' (' + t('modsCopyExists') + ')' }) : null)))));
+        A.fold('modsCopies', p.copies.length < 4, t('modsCopyList', p.copies.length), el('ul', { class: 'copies' }, p.copies.map(c => el('li', {},
+          el('code', { text: c.modId }), ' → ', el('code', { text: c.to }), c.exists ? el('span', { class: 'muted', text: ' (' + t('modsCopyExists') + ')' }) : null))))));
     }
-
-    const serious = p.notes.filter(n => n.level !== 'info');
-    main.append(el('div', { class: 'panel' },
-      el('h3', { text: t('modsNotes') }),
-      !serious.length ? el('p', { class: 'hint', text: t('modsNoNotes') })
-        : el('div', { class: 'notes' }, serious.map(n =>
-          el('div', { class: 'note ' + n.level }, el('b', { text: (mods.get(n.modId)?.name ?? n.modId) + ': ' }), n.text)))));
   }
 
   const $ = id => document.getElementById(id);

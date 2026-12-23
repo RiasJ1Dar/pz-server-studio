@@ -421,6 +421,17 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 
 /* ---------- start view ---------- */
 .server-main > div { max-width: 920px; }
+.server-main .fold .tabs { max-width: none; }
+.tabhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tabhead > .btn { margin-bottom: 6px; }
+.tabbar { display: flex; gap: 4px; }
+.tabbar button { border: 0; background: transparent; color: var(--muted); font: inherit; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabbar button:hover { color: var(--text); }
+.tabbar button.on { color: var(--text); font-weight: 600; border-bottom-color: var(--chg); }
+.tabbar button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-sm); }
+.panel .panel.fold { border: 0; padding: 0; background: transparent; }
+.menu button.danger, .menu button.danger svg { color: var(--err); }
+.side .fold .path { white-space: normal; overflow-wrap: anywhere; }
 details.panel.fold { display: block; }
 .fold > summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; border-radius: var(--r-sm); }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -497,7 +508,6 @@ dialog .row input[type=search] { flex: 1; }
 .seg.fit button { white-space: nowrap; padding: 4px 12px; }
 .opt.locked .ctl { opacity: .6; cursor: not-allowed; }
 .badge.lock { background: var(--warn-bg); color: var(--warn); }
-.host-help summary { cursor: pointer; font-weight: 600; }
 .host-help ol { margin: 6px 0 0 18px; display: grid; gap: 4px; }
 
 /* ---------- world ---------- */

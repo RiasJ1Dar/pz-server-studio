@@ -90,7 +90,7 @@ window.LaunchView = (() => {
     const s = L.state;
     if (!s || L.server !== A.S.server) return '';
     if (L.busy) return t('launchBusy');
-    if (todo().length) A.folds.launch = true;
+    if (todo().length) { A.folds.launch = true; A.picked.launch = 'program'; }
     if (!s.installOk) return t('srvNeedInstall');
     if (s.updateMods && !s.steamCmd) return t('srvNeedSteamCmd');
     return null;
@@ -110,6 +110,7 @@ window.LaunchView = (() => {
 
   function open() {
     A.folds.launch = true;
+    A.picked.launch = 'program';
     render();
     const sum = $('launchMain').querySelector('summary');
     sum.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -143,14 +144,15 @@ window.LaunchView = (() => {
   }
 
   // The game's own Host button starts the same server program with these files, so the settings apply there too.
-  const hostHelp = () => el('details', { class: 'panel host-help' },
-    el('summary', { text: t('hostTitle') }),
+  const hostHelp = () => el('div', { class: 'panel host-help' },
+    el('h3', { text: t('hostTitle') }),
     el('p', { class: 'hint', text: t('hostText', A.S.server ?? 'servertest') }),
     el('ol', {}, ...['hostStep1', 'hostStep2', 'hostStep3', 'hostStep4'].map(k => el('li', { text: t(k, A.S.server ?? 'servertest') }))));
 
   function fill(main, s) {
     if (!s) return;
-    main.append(panel(t('launchInstall'),
+    const program = [], start = [], mods = [];
+    program.push(panel(t('launchInstall'),
       pathRow(s.install, s.installOk,
         el('button', { class: 'btn sm', type: 'button', onclick: async () => {
           const st = await guard(() => call('pickInstall', { server: L.server }));
@@ -167,7 +169,7 @@ window.LaunchView = (() => {
 
     const steamInput = el('input', { type: 'text', value: s.steamCmd ?? '', placeholder: 'steamcmd.exe', 'aria-label': 'steamcmd.exe', spellcheck: false });
     steamInput.addEventListener('change', e => set({ steamCmd: e.target.value.trim() }));
-    main.append(panel('steamcmd',
+    program.push(panel('steamcmd',
       pathRow(s.steamCmd, !!s.steamCmd,
         s.steamCmd ? null : el('button', { class: 'btn sm', type: 'button', disabled: L.busy, onclick: downloadSteamCmd },
           icon('download'), el('span', { text: t('launchGetSteamCmd') }))),
@@ -176,18 +178,18 @@ window.LaunchView = (() => {
 
     const mem = el('input', { type: 'number', min: 1, max: 64, value: s.memoryGb, 'aria-label': t('launchMemory') });
     mem.addEventListener('change', e => set({ memoryGb: Math.max(1, Math.min(64, parseInt(e.target.value, 10) || s.memoryDefault)) }));
-    main.append(panel(t('launchOptions'),
+    start.push(panel(t('launchOptions'),
       check(t('launchUpdateMods'), s.updateMods, v => set({ updateMods: v }), t('launchUpdateModsHint')),
       check(t('launchUpdateServer'), s.updateServer, v => set({ updateServer: v }), t('launchUpdateServerHint')),
       check(t('launchSteam'), s.steam, v => set({ steam: v }), t(s.steam ? 'launchSteamHint' : 'launchNoSteamHint')),
       el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchMemory') }), mem,
         el('small', { class: 'hint', text: t('launchMemoryHint', s.memoryDefault) }))));
 
-    main.append(restartPanel(s));
+    start.push(restartPanel(s));
 
     const present = new Set(s.present);
     const failed = new Map((L.result?.items ?? []).filter(i => !i.ok).map(i => [i.id, i.message]));
-    main.append(panel(t('launchWorkshop', s.workshop.length),
+    mods.push(panel(t('launchWorkshop', s.workshop.length),
       !s.workshop.length ? el('p', { class: 'hint', text: t('launchNoWorkshop') })
         : el('div', { class: 'launch-items' }, ...s.workshop.map(id => {
           const news = window.ModNews.of(id);
@@ -207,12 +209,19 @@ window.LaunchView = (() => {
       L.logFor === 'mods' && (L.log.length || L.busy) ? logBox() : null,
       L.result?.synced?.length ? el('p', { class: 'hint', text: t('launchSynced', L.result.synced.length) }) : null));
 
-    main.append(panel(t('launchStart'),
+    start.push(panel(t('launchStart'),
       el('p', { class: 'hint', text: t('launchStartHint') }),
       el('div', { class: 'launch-path' }, el('code', { class: 'val', text: s.script }),
         s.scriptExists ? el('span', { class: 'badge ok', text: t('launchFound') }) : null),
       el('div', { class: 'row' },
-        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))), hostHelp());
+        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))));
+
+    main.append(A.tabs('launch', [
+      { id: 'start', title: t('launchTabStart'), body: () => start },
+      { id: 'program', title: t('launchTabProgram'), body: () => program },
+      { id: 'mods', title: t('launchTabMods', s.workshop.length), body: () => mods },
+      { id: 'host', title: t('launchTabHost'), body: hostHelp },
+    ], render));
   }
 
   const logBox = () => el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') });
