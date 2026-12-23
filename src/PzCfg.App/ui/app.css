@@ -420,9 +420,23 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 .copies { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 
 /* ---------- start view ---------- */
-.server-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 0 var(--s5); align-content: start; }
-.server-main > div { min-width: 0; }
-@media (max-width: 1240px) { .server-main { grid-template-columns: minmax(0, 1fr); } .server-main .launch-main { margin-top: var(--s4); } }
+.server-main > div { max-width: 920px; }
+details.panel.fold { display: block; }
+.fold > summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; display: flex; align-items: center; gap: 8px; border-radius: var(--r-sm); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: '\25B8'; color: var(--faint); width: 10px; flex: none; }
+.fold[open] > summary::before { content: '\25BE'; }
+.fold > summary .muted { font-weight: 400; font-size: 13px; }
+.fold > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.fold[open] > summary { margin-bottom: 8px; }
+.banner.fold > summary::before { color: inherit; }
+.fold > .hint { margin-bottom: 10px; }
+.todo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.todo + .todo { border-top: 1px solid var(--line); padding-top: 8px; }
+.launch-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.launch-grid > .panel { background: transparent; }
+.more > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.more input { width: 100%; margin-top: 6px; }
 .launch-main .panel { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
 .launch-path { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .launch-path code.val { flex: 1; min-width: 240px; word-break: break-all; }
@@ -509,7 +523,8 @@ dialog .row input[type=search] { flex: 1; }
 .world-mod .tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .world-mod .row { flex-wrap: wrap; }
 .world-path { word-break: break-all; }
-.launch-ver { margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.launch-ver { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.launch-ver .btn { margin-left: auto; }
 .slog { display: flex; flex-direction: column; gap: 4px; max-height: 480px; overflow: auto; }
 .slog-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 4px 6px; border-radius: 6px; border-left: 3px solid transparent; }
 .slog-line pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }

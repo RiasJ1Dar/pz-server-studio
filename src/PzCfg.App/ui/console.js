@@ -1,6 +1,7 @@
 'use strict';
 
-// The left half of the "Server" view: the running server's remote console (RCON) — who is online, messages, kick, save, stop, any command.
+// The top of the "Server" view: what matters now. A running server: who is online, messages, kick, saving the world.
+// A stopped one: what is missing for a start. Its log is folded below. The state itself, Start and Stop are in the header.
 window.ConsoleView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast, $ } = A;
@@ -50,10 +51,11 @@ window.ConsoleView = (() => {
     const head = el('div', { class: 'row wrap' }, seg,
       el('button', { class: 'btn sm', type: 'button', onclick: () => guard(async () => { C.slog = await loadLog(); render(); }) }, icon('refresh'), el('span', { text: t('rcRefresh') })),
       g?.exists ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => guard(() => call('openLog')) }, icon('folder'), el('span', { text: t('slogOpen') })) : null);
-    if (!g?.exists) return panel(t('slogTitle'), head, el('p', { class: 'hint', text: t('slogNone') }));
+    const title = [t('slogTitle'), g?.modProblems ? el('span', { class: 'badge warn', text: t('slogModCount', g.modProblems) }) : ''];
+    if (!g?.exists) return A.fold('slog', false, title, head, el('p', { class: 'hint', text: t('slogNone') }));
     const when = g.modified ? new Date(g.modified).toLocaleString() : '';
     const list = g.entries.slice().reverse();
-    return panel(t('slogTitle'), el('p', { class: 'hint', text: t('slogHint', g.path, when) }), head,
+    return A.fold('slog', false, title, el('p', { class: 'hint', text: t('slogHint', g.path, when) }), head,
       list.length ? el('div', { class: 'slog', role: 'log' }, ...list.map(e => el('div', { class: 'slog-line ' + e.level.toLowerCase() },
         el('span', { class: 'slog-lv', text: e.level }),
         e.mod ? el('span', { class: 'badge warn', title: t('slogModHint'), text: e.mod }) : null,
@@ -112,50 +114,46 @@ window.ConsoleView = (() => {
 
   function render() {
     const main = document.getElementById('consoleMain');
-    if (!main) return;
-    main.replaceChildren();
+    if (main) A.redraw(main, () => draw(main));
+  }
+
+  function draw(main) {
     const s = C.state;
-    main.append(el('h2', {}, t('viewConsole'), el('span', { class: 'sub', text: A.S.server ?? '' })));
-    main.append(el('p', { class: 'hint', text: t('rcIntro') }));
     main.append(...window.ModNews.banners());
     if (!s) return;
-
-    const ready = s.running && s.connected;
     const ph = window.ServerStatus.phase();
-    const between = ph === 'starting' || ph === 'stopping';
-    const status = between ? el('span', { class: 'badge warn', text: t('srvSt_' + ph) })
-      : !s.hasPassword || s.port <= 0 ? el('span', { class: 'badge warn', text: t('rcOff') })
-      : !s.running ? el('span', { class: 'badge', text: t('rcStopped') })
-      : s.connected ? el('span', { class: 'badge ok', text: t('srvSt_running') })
-      : el('span', { class: 'badge err', text: t('rcNoAnswer') });
-    main.append(panel([t('rcState'), ' ', status],
-      el('p', { class: 'hint', text: t('rcPort', s.port) }),
-      !s.hasPassword || s.port <= 0 ? el('div', { class: 'row' },
-        el('button', { class: 'btn primary', type: 'button', onclick: () => guard(enable) }, icon('plug'), el('span', { text: t('rcEnable') })),
-        el('span', { class: 'hint', text: t('rcEnableHint') })) : null,
-      ph === 'stopping' ? el('p', { class: 'hint', text: t('srvStoppingHint') })
-        : s.hasPassword && !s.running && !between ? el('p', { class: 'hint', text: t('rcStartFirst') }) : null,
-      s.error && !between ? el('div', { class: 'banner', text: s.error }) : null,
-      ready ? el('p', { class: 'hint', text: t('rcWorldHint') }) : null,
-      el('div', { class: 'row wrap' },
-        !s.running ? el('button', { class: 'btn primary', type: 'button', disabled: ph === 'starting', onclick: () => guard(() => window.ServerStatus.start()) },
-          icon('play'), el('span', { text: t('launchRun') })) : null,
-        ready ? el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') })) : null,
-        ready ? el('button', { class: 'btn danger', type: 'button', disabled: C.busy, onclick: () => guard(() => window.ServerStatus.stop()) }, icon('stop'), el('span', { text: t('rcQuit') })) : null,
-        el('button', { class: 'btn ghost', type: 'button', onclick: () => guard(() => ensure(true)) }, icon('refresh'), el('span', { text: t('rcRefresh') })))));
-    // Everything below needs an answering server; without one only its log is left.
-    if (!ready) { main.append(logPanel()); return; }
+    const ready = s.running && s.connected;
+    if (ph === 'starting' || ph === 'stopping') main.append(el('div', { class: 'banner info', role: 'status', text: t(ph === 'stopping' ? 'srvStoppingHint' : 'srvStartingHint') }));
+    else if (ready) main.append(onlinePanel(s));
+    else if (s.running) main.append(el('div', { class: 'banner', role: 'status' }, el('div', { text: s.error || t(rconOn(s) ? 'srvNoAnswerHint' : 'srvNoRconHint') })), rconRow(s));
+    else main.append(stoppedPanel(s));
 
-    // Players online
+    // Any command (advanced mode), with what was sent and answered.
+    if (ready && A.S.mode === 'advanced') main.append(commandPanel());
+    main.append(logPanel());
+    if (C.log.length) {
+      main.append(A.fold('rcLog', false, t('rcLog'), el('div', { class: 'rc-log', role: 'log' }, ...C.log.slice().reverse().map(l =>
+        el('div', { class: 'rc-line' + (l.err ? ' err' : '') },
+          el('span', { class: 'muted', text: l.time + ' ' }), el('code', { text: l.cmd }), el('pre', { text: l.text }))))));
+    }
+  }
+
+  const rconOn = s => s.hasPassword && s.port > 0;
+  const rconRow = s => rconOn(s) ? '' : el('div', { class: 'todo' }, el('span', { text: t('rcEnableHint') }),
+    el('button', { class: 'btn sm', type: 'button', onclick: () => guard(enable) }, icon('plug'), el('span', { text: t('rcEnable') })));
+
+  // Nothing runs: is everything there for a start?
+  function stoppedPanel(s) {
+    const todo = window.LaunchView.todo();
+    return panel(t(todo?.length ? 'srvNotReady' : 'srvReady'),
+      ...(todo ?? []).map(x => el('div', { class: 'todo' }, el('span', { text: x.text }),
+        el('button', { class: 'btn sm', type: 'button', onclick: window.LaunchView.open }, el('span', { text: t('srvFix') })))),
+      todo?.length ? null : el('p', { class: 'hint', text: t('srvReadyHint') }), rconRow(s));
+  }
+
+  // Who plays, a message to them, saving the world.
+  function onlinePanel(s) {
     const players = s.players ?? [];
-    main.append(panel(t('rcOnline', players.length),
-      players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
-        el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
-        el('td', { class: 'actions' }, s.host === name ? null : el('button', {
-          class: 'btn sm danger', type: 'button', disabled: C.busy, onclick: () => askKick(name),
-        }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: t('rcNobody') })));
-
-    // Message to everyone
     const msg = el('input', { type: 'text', value: C.message, placeholder: t('rcMessageHint'), 'aria-label': t('rcMessage') });
     msg.addEventListener('input', e => { C.message = e.target.value; });
     const send = async () => {
@@ -164,33 +162,29 @@ window.ConsoleView = (() => {
       if (r) { C.message = ''; render(); }
     };
     msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
-    main.append(panel(t('rcMessage'), el('div', { class: 'row' }, msg,
-      el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: send }, el('span', { text: t('rcSend') })))));
+    return panel([t('rcOnline', players.length),
+      el('button', { class: 'btn sm', type: 'button', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') }))],
+      players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
+        el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
+        el('td', { class: 'actions' }, s.host === name ? null : el('button', {
+          class: 'btn sm danger', type: 'button', disabled: C.busy, onclick: () => askKick(name),
+        }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: t('rcNobody') }),
+      el('div', { class: 'row' }, msg, el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: send }, el('span', { text: t('rcSend') }))));
+  }
 
-    // Any command (advanced mode)
-    if (A.S.mode === 'advanced') {
-      const cmd = el('input', { type: 'text', class: 'mono', value: C.command, placeholder: 'players, servermsg "…", setaccesslevel "name" moderator…', 'aria-label': t('rcCommand'), spellcheck: 'false' });
-      cmd.addEventListener('input', e => { C.command = e.target.value; });
-      const exec = async () => {
-        if (!C.command.trim()) return;
-        await run('raw', { command: C.command });
-        C.command = ''; render();
-        document.querySelector('#consoleMain input.mono')?.focus();
-      };
-      cmd.addEventListener('keydown', e => { if (e.key === 'Enter') exec(); });
-      main.append(panel(t('rcCommand'), el('p', { class: 'hint', text: t('rcCommandHint') }),
-        el('div', { class: 'row' }, cmd, el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: exec }, el('span', { text: t('rcRun') })))));
-    } else {
-      main.append(el('p', { class: 'hint', text: t('rcCommandAdvanced') }));
-    }
-
-    main.append(logPanel());
-
-    if (C.log.length) {
-      main.append(panel(t('rcLog'), el('div', { class: 'rc-log', role: 'log' }, ...C.log.slice().reverse().map(l =>
-        el('div', { class: 'rc-line' + (l.err ? ' err' : '') },
-          el('span', { class: 'muted', text: l.time + ' ' }), el('code', { text: l.cmd }), el('pre', { text: l.text }))))));
-    }
+  function commandPanel() {
+    const cmd = el('input', { type: 'text', class: 'mono', value: C.command, placeholder: 'players, servermsg "…", setaccesslevel "name" moderator…', 'aria-label': t('rcCommand'), spellcheck: 'false' });
+    cmd.addEventListener('input', e => { C.command = e.target.value; });
+    const exec = async () => {
+      if (!C.command.trim()) return;
+      A.folds.rcLog = true; // the answer is what the command was sent for
+      await run('raw', { command: C.command });
+      C.command = ''; render();
+      document.querySelector('#consoleMain input.mono')?.focus();
+    };
+    cmd.addEventListener('keydown', e => { if (e.key === 'Enter') exec(); });
+    return panel(t('rcCommand'), el('p', { class: 'hint', text: t('rcCommandHint') }),
+      el('div', { class: 'row' }, cmd, el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: exec }, el('span', { text: t('rcRun') }))));
   }
 
   return {

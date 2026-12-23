@@ -43,20 +43,25 @@ window.ModNews = (() => {
     b.setAttribute('aria-label', b.title);
   }
 
-  // What the user should know, for the top of the "Server" page.
+  // What the user should know, for the top of the "Server" page: a line each, the whole story on a click.
   function banners() {
     const late = items('restart', 'old');
     const gone = items('gone');
     const d = N.data;
     const out = [];
+    const note = (key, cls, title, ...lines) => {
+      const box = A.fold(key, false, title, ...lines.map(text => el('div', { text })));
+      box.className = 'banner fold ' + cls;
+      out.push(box);
+    };
     if (late.length && d.running) {
-      out.push(el('div', { class: 'banner', role: 'status' }, el('div', { text: t('modNewsRestart', names(late)) }),
-        el('div', { text: t(d.where === 'game' ? 'modNewsRestartHost' : d.autoUpdate ? 'modNewsRestartServer' : 'modNewsRestartManual') })));
+      note('newsLate', '', t('modNewsRestartShort', late.length), t('modNewsRestart', names(late)),
+        t(d.where === 'game' ? 'modNewsRestartHost' : d.autoUpdate ? 'modNewsRestartServer' : 'modNewsRestartManual'));
     } else if (late.length) {
-      out.push(el('div', { class: 'banner info', role: 'status' },
-        el('div', { text: t('modNewsOld', names(late)) + ' ' + t(d.where === 'game' ? 'modNewsOldGame' : d.autoUpdate ? 'modNewsOldServer' : 'modNewsOldManual') })));
+      note('newsOld', 'info', t('modNewsOldShort', late.length), t('modNewsOld', names(late)),
+        t(d.where === 'game' ? 'modNewsOldGame' : d.autoUpdate ? 'modNewsOldServer' : 'modNewsOldManual'));
     }
-    if (gone.length) out.push(el('div', { class: 'banner', role: 'status' }, el('div', { text: t('modNewsGone', names(gone)) })));
+    if (gone.length) note('newsGone', '', t('modNewsGoneShort', gone.length), t('modNewsGone', names(gone)));
     return out;
   }
 

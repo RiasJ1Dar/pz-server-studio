@@ -9,6 +9,8 @@ $root = Split-Path (Split-Path $PSScriptRoot)
 if (-not $Exe) { $Exe = Join-Path $root 'src\PzCfg.App\bin\Release\net10.0-windows\PzServerConfig.exe' }
 if (-not (Test-Path $Exe)) { throw "No app at $Exe. Build it first: dotnet build src/PzCfg.App -c Release" }
 if (-not $Out) { $Out = Join-Path ([IO.Path]::GetTempPath()) ('pzcfg-ui-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+# A folder used before holds the profile that run changed: take a new one next to it.
+if (Test-Path $Out) { $Out = $Out.TrimEnd('\', '/') + '-' + (Get-Date -Format 'HHmmss') }
 $lib = Get-Content (Join-Path $PSScriptRoot 'lib.js') -Raw
 $tests = Get-ChildItem $PSScriptRoot -Filter *.js | Where-Object { $_.Name -ne 'lib.js' -and (-not $Only -or $_.BaseName -in $Only) }
 if (-not $tests) { throw 'No such test' }

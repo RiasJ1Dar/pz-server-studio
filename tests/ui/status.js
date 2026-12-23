@@ -15,6 +15,18 @@ T.run(async () => {
   });
   await T.view('server'); await ServerStatus.refresh(); await ModNews.check(true);
   T.check('stopped', chip().includes(App.t('srvSt_stopped')), chip());
+  const launch = structuredClone(LaunchView._state.state);
+  const set = async x => { window.__fake.launch = () => ({ ...structuredClone(launch), updateMods: true, ...x }); LaunchView.serverChanged(); await T.sleep(500); };
+  await set({ installOk: false, install: '', steamCmd: null });
+  await T.wait('says what is missing', () => main.textContent.includes(App.t('srvTodoInstall')) && !main.textContent.includes(App.t('srvReady')), () => main.textContent);
+  await T.shot('not-ready');
+  T.button(main, App.t('srvFix')).click(); await T.sleep(500);
+  T.check('and opens the settings', T.$('launchMain').querySelector('.fold').open);
+  await set({ installOk: true, install: 'C:\\Server', steamCmd: 'C:\\steamcmd\\steamcmd.exe', game: { version: '42.23.0' }, serverInfo: { version: '42.23.0' } });
+  await T.wait('ready', () => main.textContent.includes(App.t('srvReady')), () => main.textContent);
+  await T.shot('ready-open');
+  T.$('launchMain').querySelector('.fold > summary').click(); await T.sleep(100); await T.shot('ready');
+  document.documentElement.dataset.theme = 'light'; await T.sleep(200); await T.shot('ready-light'); document.documentElement.dataset.theme = 'dark';
   T.check('no mark while stopped', T.$('srvMods').hidden);
 
   Object.assign(server, { running: true, connected: true, host: 'hoster', players: ['hoster', 'friend'] });
@@ -22,7 +34,13 @@ T.run(async () => {
   await T.wait('running with two players', () => chip().includes(App.t('srvPlayers', 2)), chip);
   await T.wait('outdated mods are marked', () => !T.$('srvMods').hidden && T.$('srvMods').textContent.includes('1'), () => T.$('srvMods').outerHTML);
   T.check('and explained', main.textContent.includes('Lift') && main.textContent.includes(App.t('modNewsRestartServer')), main.textContent);
-  T.check('no field for a reason in the list', !main.querySelector('table.list').closest('.panel').querySelector('input'));
+  T.check('no field for a reason in the list', !main.querySelector('table.list input') && !T.$('kickReason'));
+  T.check('warnings are a line each', [...main.querySelectorAll('.banner.fold')].length === 2 && !main.querySelector('.banner.fold[open]'));
+  T.check('the log and the start settings are folded', !main.querySelector('.panel.fold[open]') && !T.$('launchMain').querySelector('.fold').open);
+  T.check('Start and Stop are in the header alone', !T.button(T.$('serverMain'), App.t('srvStop')));
+  main.querySelector('.banner.fold summary').click(); await T.sleep(100); await ConsoleView.polled(true);
+  T.check('what was opened stays open', main.querySelector('.banner.fold').open);
+  main.querySelector('.banner.fold summary').click(); await T.sleep(100);
   const kicks = [...main.querySelectorAll('button')].filter(b => b.textContent === App.t('rcKick'));
   T.check('the host cannot be kicked', kicks.length === 1, kicks.length);
   T.check('nothing is cut', !T.cut().length, T.cut().join(' | '));

@@ -1,6 +1,6 @@
 'use strict';
 
-// The right half of the "Server" view: a separate dedicated server — its folder, steamcmd, updating Workshop mods and starting it.
+// The folded "Start settings" of the "Server" view: a separate dedicated server — its folder, steamcmd, updating Workshop mods and starting it.
 window.LaunchView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast } = A;
@@ -21,11 +21,15 @@ window.LaunchView = (() => {
     L.server = A.S.server;
     L.state = st;
     render();
+    tell();
   }
+
+  // The top of the page says what is missing.
+  const tell = () => { if (A.S.view === 'server' && !document.activeElement?.matches?.('#consoleMain input')) window.ConsoleView?.texts(); };
 
   async function set(params) {
     const st = await guard(() => call('launchSet', { server: L.server, ...params }));
-    if (st) { L.state = st; render(); }
+    if (st) { L.state = st; render(); tell(); }
   }
 
   // Installs (into a folder the user picks) or updates the dedicated server with steamcmd on the game's branch.
@@ -86,9 +90,30 @@ window.LaunchView = (() => {
     const s = L.state;
     if (!s || L.server !== A.S.server) return '';
     if (L.busy) return t('launchBusy');
+    if (todo().length) A.folds.launch = true;
     if (!s.installOk) return t('srvNeedInstall');
     if (s.updateMods && !s.steamCmd) return t('srvNeedSteamCmd');
     return null;
+  }
+
+  // What stands in the way of a start or of the players; null before it is known.
+  function todo() {
+    const s = L.state;
+    if (!s || L.server !== A.S.server) return null;
+    const g = s.game?.version, v = s.serverInfo?.version;
+    return [
+      s.installOk ? null : t('srvTodoInstall'),
+      s.installOk && s.updateMods && !s.steamCmd ? t('srvTodoSteamCmd') : null,
+      s.installOk && g && v && g !== v ? t('launchVersionsDiffer', g, v) : null,
+    ].filter(Boolean).map(text => ({ text }));
+  }
+
+  function open() {
+    A.folds.launch = true;
+    render();
+    const sum = $('launchMain').querySelector('summary');
+    sum.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    sum.focus({ preventScroll: true });
   }
 
   const panel = (title, ...kids) => el('div', { class: 'panel' }, el('h3', { text: title }), ...kids);
@@ -105,32 +130,40 @@ window.LaunchView = (() => {
 
   function render() {
     const main = $('launchMain');
-    if (!main) return;
-    main.replaceChildren();
-    const s = L.state;
-    main.append(el('h2', { text: t('launchTitle') }), el('p', { class: 'hint', text: t('launchIntro') }));
-    // The game's own Host button starts the same server program with these files, so the settings apply there too.
-    main.append(el('details', { class: 'panel host-help' },
-      el('summary', { text: t('hostTitle') }),
-      el('p', { class: 'hint', text: t('hostText', A.S.server ?? 'servertest') }),
-      el('ol', {}, ...['hostStep1', 'hostStep2', 'hostStep3', 'hostStep4'].map(k => el('li', { text: t(k, A.S.server ?? 'servertest') })))));
-    if (!s) return;
+    if (main) A.redraw(main, () => draw(main));
+  }
 
+  // Folded: once it is set up nobody needs it. The line says what a start uses.
+  function draw(main) {
+    const s = L.state;
+    const box = el('div', { class: 'launch-grid' });
+    const about = !s ? '' : s.installOk ? [s.serverInfo?.version, t('launchMemoryShort', s.memoryGb), s.restart ? t('launchRestartShort', s.restart.times.join(', ')) : null].filter(Boolean).join(' · ') : t('launchNoServer');
+    main.append(A.fold('launch', false, [t('launchTitle'), el('span', { class: 'muted', text: about })], el('p', { class: 'hint', text: t('launchIntro') }), box));
+    fill(box, s);
+  }
+
+  // The game's own Host button starts the same server program with these files, so the settings apply there too.
+  const hostHelp = () => el('details', { class: 'panel host-help' },
+    el('summary', { text: t('hostTitle') }),
+    el('p', { class: 'hint', text: t('hostText', A.S.server ?? 'servertest') }),
+    el('ol', {}, ...['hostStep1', 'hostStep2', 'hostStep3', 'hostStep4'].map(k => el('li', { text: t(k, A.S.server ?? 'servertest') }))));
+
+  function fill(main, s) {
+    if (!s) return;
     main.append(panel(t('launchInstall'),
       pathRow(s.install, s.installOk,
         el('button', { class: 'btn sm', type: 'button', onclick: async () => {
           const st = await guard(() => call('pickInstall', { server: L.server }));
-          if (st) { L.state = st; render(); }
+          if (st) { L.state = st; render(); tell(); }
         } }, icon('folder'), el('span', { text: t('launchPick') })),
         s.installCustom ? el('button', { class: 'btn ghost sm', type: 'button', text: t('launchAuto'), onclick: () => set({ install: null }) }) : null),
-      el('p', { class: 'hint', text: t('launchInstallHint') }),
-      s.installOk ? null : el('div', { class: 'row' },
-        el('button', { class: 'btn primary', type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(true) },
-          icon('download'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerInstall') }))),
-      s.installOk ? null : el('p', { class: 'hint', text: t('launchServerInstallHint') }),
-      !s.installOk && L.logFor === 'server' && (L.log.length || L.busy) ? logBox() : null));
-
-    main.append(versionsPanel(s));
+      ...(s.installOk ? versionRows(s) : [
+        el('p', { class: 'hint', text: t('launchInstallHint') }),
+        el('div', { class: 'row' },
+          el('button', { class: 'btn primary', type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(true) },
+            icon('download'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerInstall') }))),
+        el('p', { class: 'hint', text: t('launchServerInstallHint') }),
+        L.logFor === 'server' && (L.log.length || L.busy) ? logBox() : null])));
 
     const steamInput = el('input', { type: 'text', value: s.steamCmd ?? '', placeholder: 'steamcmd.exe', 'aria-label': 'steamcmd.exe', spellcheck: false });
     steamInput.addEventListener('change', e => set({ steamCmd: e.target.value.trim() }));
@@ -138,8 +171,8 @@ window.LaunchView = (() => {
       pathRow(s.steamCmd, !!s.steamCmd,
         s.steamCmd ? null : el('button', { class: 'btn sm', type: 'button', disabled: L.busy, onclick: downloadSteamCmd },
           icon('download'), el('span', { text: t('launchGetSteamCmd') }))),
-      el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchSteamCmdPath') }), steamInput),
-      el('p', { class: 'hint', text: t('launchSteamCmdHint', s.steamCmdDir) })));
+      s.steamCmd ? null : el('p', { class: 'hint', text: t('launchSteamCmdHint', s.steamCmdDir) }),
+      el('details', { class: 'more' }, el('summary', { text: t('launchSteamCmdPath') }), steamInput)));
 
     const mem = el('input', { type: 'number', min: 1, max: 64, value: s.memoryGb, 'aria-label': t('launchMemory') });
     mem.addEventListener('change', e => set({ memoryGb: Math.max(1, Math.min(64, parseInt(e.target.value, 10) || s.memoryDefault)) }));
@@ -179,7 +212,7 @@ window.LaunchView = (() => {
       el('div', { class: 'launch-path' }, el('code', { class: 'val', text: s.script }),
         s.scriptExists ? el('span', { class: 'badge ok', text: t('launchFound') }) : null),
       el('div', { class: 'row' },
-        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))));
+        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))), hostHelp());
   }
 
   const logBox = () => el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') });
@@ -204,8 +237,8 @@ window.LaunchView = (() => {
     const next = r ? nextRestart(r.times) : null;
     return panel(t('launchRestart'),
       check(t('launchRestartOn'), !!r, v => save(v), t('launchRestartHint')),
-      el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartTimes') }), times),
-      el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartWarn') }), warn),
+      r ? el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartTimes') }), times) : null,
+      r ? el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartWarn') }), warn) : null,
       next ? el('p', { class: 'hint', text: t('launchRestartNext', next) }) : null);
   }
 
@@ -217,25 +250,20 @@ window.LaunchView = (() => {
   }
 
   // The game's and the server's version (as the game shows it): a player can join only a server of the same version.
-  function versionsPanel(s) {
+  function versionRows(s) {
     const g = s.game ?? {}, v = s.serverInfo ?? {};
     const ver = (x) => (x.version ?? t('launchVersionUnknown')) + (x.branch && x.branch !== 'public' ? ' · ' + t('launchBranch', x.branch) : '');
     const both = g.version && v.version;
     const same = both && g.version === v.version;
-    const kids = [
-      el('div', { class: 'launch-ver', text: t('launchGameVersion', ver(g)) }),
-      el('div', { class: 'launch-ver', text: t('launchServerVersion', s.installOk ? ver(v) : '—') }),
-    ];
-    if (s.installOk && both) kids.push(el('div', { class: 'banner ' + (same ? 'info' : 'err') },
-      el('div', { text: same ? t('launchVersionsMatch') : t('launchVersionsDiffer', g.version, v.version) })));
-    if (s.installOk) {
-      if (v.steamLibrary) kids.push(el('p', { class: 'hint', text: t('launchServerSteamLib') }));
-      else kids.push(el('div', { class: 'row' },
-        el('button', { class: 'btn' + (both && !same ? ' primary' : ''), type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(false) },
-          icon('refresh'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerUpdate') }))));
-      if (L.logFor === 'server' && (L.log.length || L.busy)) kids.push(logBox());
-    }
-    return panel(t('launchVersions'), ...kids);
+    const kids = [el('div', { class: 'launch-ver' }, el('span', { text: t('launchServerVersion', ver(v)) }),
+      same ? el('span', { class: 'badge ok', text: t('launchVersionSame') }) : null,
+      v.steamLibrary ? null : el('button', { class: 'btn sm' + (both && !same ? ' primary' : ''), type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(false) },
+        icon('refresh'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerUpdate') })))];
+    if (both && !same) kids.push(el('div', { class: 'banner err', text: t('launchVersionsDiffer', g.version, v.version) }));
+    else if (!both) kids.push(el('div', { class: 'hint', text: t('launchGameVersion', ver(g)) }));
+    if (v.steamLibrary) kids.push(el('p', { class: 'hint', text: t('launchServerSteamLib') }));
+    if (L.logFor === 'server' && (L.log.length || L.busy)) kids.push(logBox());
+    return kids;
   }
 
   const $ = id => document.getElementById(id);
@@ -243,7 +271,7 @@ window.LaunchView = (() => {
     show: () => guard(() => ensure()),
     serverChanged: () => { L.state = null; L.result = null; L.log = []; if (A.S.view === 'server') guard(() => ensure(true)); },
     texts: () => render(),
-    startBlocked,
+    startBlocked, todo, open,
     start: () => script(true),
     _state: L,
   };

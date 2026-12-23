@@ -178,6 +178,24 @@ function cycleTheme() {
 }
 const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', server: 'tabServer' };
 const OLD_VIEWS = { launch: 'server', console: 'server' }; // remembered by versions up to 0.9.1
+// A folded part of a page: what was opened stays open when the page is drawn again, and keeps the focus.
+const FOLDS = {};
+function fold(key, open, title, ...kids) {
+  const sum = el('summary', { 'data-fold': key }, ...[].concat(title));
+  const box = el('details', { class: 'panel fold' }, sum, ...kids);
+  box.open = FOLDS[key] ?? open;
+  sum.addEventListener('click', () => { FOLDS[key] = !box.open; });
+  return box;
+}
+function redraw(main, draw) {
+  const key = main.contains(document.activeElement) ? document.activeElement.dataset.fold : null;
+  const log = main.querySelector('.slog')?.scrollTop ?? 0;
+  main.replaceChildren();
+  draw();
+  if (log) { const box = main.querySelector('.slog'); if (box) box.scrollTop = log; }
+  if (key) main.querySelector(`[data-fold="${key}"]`)?.focus();
+}
+
 function showView(v) {
   v = OLD_VIEWS[v] ?? v;
   S.view = v in VIEWS && !(S.target === 'save' && SERVER_VIEWS.includes(v)) ? v : 'settings';
@@ -190,6 +208,7 @@ function showView(v) {
     $(tab).classList.toggle('active', S.view === name);
     $(tab).setAttribute('aria-current', S.view === name ? 'page' : 'false');
   }
+  paintTop();
   if (S.view === 'map' && window.MapView) window.MapView.show();
   if (S.view === 'world' && window.WorldView) window.WorldView.show();
   if (S.view === 'mods' && window.ModsView) window.ModsView.show();
@@ -511,12 +530,19 @@ function paintSaveHint() {
   h.textContent = t(running ? 'hostHintRunning' : 'hostHint');
 }
 
+// The presets belong to the settings; "Save" is of no use on the pages that change no settings, unless something waits for it.
+function paintTop() {
+  $('presetsBtn').hidden = $('presetsBtn2').hidden = S.view !== 'settings';
+  $('save').hidden = !dirtyCount() && ['server', 'world', 'backups'].includes(S.view);
+}
+
 function updateSave() {
   const n = dirtyCount();
   $('saveText').textContent = n ? t('saveN', n) : t('save');
   $('save').disabled = n === 0 || S.errors.size > 0;
   $('discard').hidden = n === 0;
   paintSaveHint();
+  paintTop();
   call('dirty', { count: n }).catch(() => {});
 }
 
@@ -696,7 +722,7 @@ document.addEventListener('keydown', e => {
 window.App = {
   S, call, t, el,
   optionName: (kind, key) => S.byId.get(kind + ':' + key)?.name ?? key,
-  icon, toast, guard, updateSave, $, showView, confirmLeave, dirtyCount, paintSaveHint,
+  icon, toast, guard, updateSave, fold, folds: FOLDS, redraw, $, showView, confirmLeave, dirtyCount, paintSaveHint,
   // A preset's values as unsaved changes (checked by the program already); returns how many options change.
   applyPending: changes => {
     let n = 0;
