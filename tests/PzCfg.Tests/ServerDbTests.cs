@@ -24,6 +24,58 @@ public sealed class ServerDbTests : IDisposable
         try { Directory.Delete(_root, true); } catch (IOException) { }
     }
 
+    /// <summary>Leaves the database as a killed server does: half a change in the file and the journal that undoes it.</summary>
+    private void KillInTheMiddle()
+    {
+        var path = ServerDb.PathFor(_cfg);
+        var work = path + ".work";
+        File.Copy(path, work);
+        using (var c = new SqliteConnection($"Data Source={work};Pooling=False"))
+        {
+            c.Open();
+            void Run(string sql) { using var cmd = c.CreateCommand(); cmd.CommandText = sql; cmd.ExecuteNonQuery(); }
+            Run("PRAGMA cache_size = 1; PRAGMA cache_spill = 1; BEGIN IMMEDIATE; UPDATE role SET description = 'half';");
+            Run("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) INSERT INTO bannedid SELECT 'x' || i, hex(randomblob(200)) FROM n;");
+            foreach (var end in new[] { "", "-journal" }) Copy(work + end, path + end);
+            Run("ROLLBACK;");
+        }
+        File.Delete(work);
+
+        static void Copy(string from, string to)
+        {
+            using var a = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var b = File.Create(to);
+            a.CopyTo(b);
+        }
+    }
+
+    [Fact]
+    public void A_database_left_by_a_killed_server_is_read_and_changed()
+    {
+        KillInTheMiddle();
+        var path = ServerDb.PathFor(_cfg);
+        var before = File.ReadAllBytes(path);
+        Assert.True(new FileInfo(path + "-journal").Length > 512);
+
+        var st = ServerDb.Read(_cfg);
+        Assert.Empty(st.BannedIds);
+        Assert.DoesNotContain(st.Roles, r => r.Description == "half");
+        // Reading leaves the server's own files as they were.
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.True(File.Exists(path + "-journal"));
+
+        var backup = ServerDb.AddPlayer(_cfg, "anna", "secret", null);
+        Assert.Contains(ServerDb.Read(_cfg).Players, p => p.Username == "anna");
+        // The backup is whole by itself.
+        var copy = Path.Combine(backup, Path.GetFileName(path));
+        Assert.False(File.Exists(copy + "-journal"));
+        using var c = new SqliteConnection($"Data Source={copy};Pooling=False;Mode=ReadOnly");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM bannedid";
+        Assert.Equal(0L, cmd.ExecuteScalar());
+    }
+
     /// <summary>The tables and built-in rows a 42.23 server creates on its first start.</summary>
     private static void MakeDb(string path)
     {

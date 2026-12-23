@@ -420,8 +420,9 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 .copies { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 
 /* ---------- start view ---------- */
-.server-main > div { max-width: 920px; }
-.server-main .fold .tabs { max-width: none; }
+/* Several blocks of one part stand side by side where there is room. */
+.launch-main [role=tabpanel]:has(> .panel + .panel) { columns: 2 400px; column-gap: 12px; }
+.launch-main [role=tabpanel] > .panel { break-inside: avoid; }
 .tabhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .tabhead > .btn { margin-bottom: 6px; }
 .tabbar { display: flex; gap: 4px; }

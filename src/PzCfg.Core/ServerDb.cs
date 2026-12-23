@@ -118,7 +118,39 @@ public static class ServerDb
     {
         var path = PathFor(cfg);
         if (!File.Exists(path)) return new ServerDbState(path, false, [], new Dictionary<string, int>(), [], [], [], KnownCapabilities);
-        using var c = Open(path, false);
+        try
+        {
+            using var c = Open(path, false);
+            return Read(cfg, path, c);
+        }
+        catch (SqliteException e) when (e.SqliteErrorCode == 8)
+        {
+            // A server that was killed leaves an unfinished journal, and undoing it needs writing: it is undone in a copy.
+            var dir = Directory.CreateTempSubdirectory("pzcfg-db-").FullName;
+            try
+            {
+                using var c = Open(CopyWhole(path, dir), true);
+                return Read(cfg, path, c);
+            }
+            finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+        }
+    }
+
+    /// <summary>Copies the database with the unfinished journal, if there is one: without it the copy would keep half a change.</summary>
+    private static string CopyWhole(string path, string dir)
+    {
+        var to = System.IO.Path.Combine(dir, System.IO.Path.GetFileName(path));
+        File.Copy(path, to, overwrite: true);
+        if (!File.Exists(path + "-journal")) return to;
+        File.Copy(path + "-journal", to + "-journal", overwrite: true);
+        // The first read undoes the unfinished change and leaves one whole file.
+        using var c = Open(to, true);
+        Scalar<long>(c, null, "SELECT COUNT(*) FROM sqlite_master");
+        return to;
+    }
+
+    private static ServerDbState Read(ServerConfig cfg, string path, SqliteConnection c)
+    {
         var caps = new Dictionary<int, List<string>>();
         foreach (var (name, role) in Rows(c, "SELECT name, role FROM capabilities", r => (r.GetString(0), r.IsDBNull(1) ? -1 : r.GetInt32(1))))
         {
@@ -190,7 +222,7 @@ public static class ServerDb
         var path = PathFor(cfg);
         if (!File.Exists(path)) throw new ServerDbException("db.missing");
         var backup = Backups.Create(cfg, reason);
-        File.Copy(path, System.IO.Path.Combine(backup, System.IO.Path.GetFileName(path)), overwrite: true);
+        CopyWhole(path, backup);
         using var c = Open(path, true);
         using var tx = c.BeginTransaction();
         change(c, tx);

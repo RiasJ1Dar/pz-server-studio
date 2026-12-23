@@ -10,8 +10,12 @@ window.PlayersView = (() => {
   async function ensure(force = false) {
     if (!A.S.server) { P.state = null; render(); return; }
     if (!force && P.state && P.server === A.S.server) { render(); return; }
-    const st = await guard(() => call('players', { server: A.S.server }));
-    if (!st) return;
+    const server = A.S.server;
+    let st = null, error = null;
+    try { st = await call('players', { server }); } catch (e) { error = String(e.message ?? e); }
+    if (server !== A.S.server) return;
+    P.error = error;
+    if (!st) { P.state = null; render(); return; }
     P.server = A.S.server;
     P.state = st;
     render();
@@ -314,7 +318,12 @@ window.PlayersView = (() => {
     const s = P.state;
     const connect = !A.S.server ? null : el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, icon('plug'), el('span', { text: t('connectOpen') }));
     const about = () => A.fold('plAbout', false, t('plAbout'), el('p', { class: 'hint', text: t('plIntro') }), el('code', { class: 'path', text: s.path }));
-    if (!s) { if (connect) main.append(connect); return; }
+    if (!s) {
+      if (P.error) main.append(el('div', { class: 'banner err' }, el('span', { text: t('plReadFailed', P.error) }),
+        el('button', { class: 'btn sm', type: 'button', onclick: () => guard(() => ensure(true)) }, icon('refresh'), el('span', { text: t('plRecheck') }))));
+      if (connect) main.append(connect);
+      return;
+    }
     if (!s.exists) {
       main.append(el('div', { class: 'panel' }, el('div', { class: 'todo' }, el('span', { text: t('plNoDb') }), connect)), about());
       return;

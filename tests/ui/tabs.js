@@ -21,6 +21,12 @@ T.run(async () => {
   pl.querySelector('.tabbar .on').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await T.sleep(150);
   T.check('the arrows change the part and keep the focus', [...pl.querySelectorAll('.tabbar button')].indexOf(document.activeElement) === 1);
   await tab(pl, 0);
+  window.__fake.players = () => { throw new Error('locked'); };
+  PlayersView.serverChanged();
+  await T.wait('a database that cannot be read is told on the page', () => pl.textContent.includes(App.t('plReadFailed', 'locked')) && T.button(pl, App.t('plRecheck')), () => pl.textContent);
+  window.__fake.players = () => structuredClone(state);
+  T.button(pl, App.t('plRecheck')).click();
+  await T.wait('and is asked again', () => pl.textContent.includes('bohdan'), () => pl.textContent);
 
   await T.view('server');
   const la = T.$('launchMain');

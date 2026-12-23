@@ -253,6 +253,7 @@
     "plIntro": "Accounts, roles with their capabilities, default roles and bans from the server's database. They can be changed only while the server is stopped: the game keeps roles in memory and writes the database back. Every change backs the database up first.",
     "plNoDb": "No players yet: the server creates its database itself. Start it once and stop it.",
     "plRunning": "The server is running (process {0}). You can only look now; stop the server to change players or roles.",
+    "plReadFailed": "The player database could not be read: {0}",
     "plRecheck": "Check again",
     "plPlayers": "Players ({0})",
     "plFilter": "Find a player",
