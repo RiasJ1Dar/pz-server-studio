@@ -27,7 +27,7 @@ window.ServerStatus = (() => {
 
   function take(s) {
     Z.state = s;
-    window.ModNews?.running(s.running);
+    window.ModNews?.state(s);
     if (s.running) {
       if (Z.starting) Z.seen = true;
       // Without RCON nothing tells when the start is over.

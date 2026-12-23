@@ -80,10 +80,12 @@ public sealed class WorldEditorHost : IAsyncDisposable
     public const int Api = 1;
     public const string TokenHeader = "X-PZWE-Token";
     public const string LangHeader = "X-PZWE-Lang";
+    public const string MapillaryVariable = "PZWE_MAPILLARY_TOKEN";
 
     private readonly string _file;
     private readonly string[] _args;
     private readonly string? _work;
+    private readonly string? _mapillaryKey;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
         { Timeout = Timeout.InfiniteTimeSpan };  // builds and previews can take minutes; callers pass their own token
@@ -95,8 +97,10 @@ public sealed class WorldEditorHost : IAsyncDisposable
     /// <param name="args">Arguments before the host's own, e.g. ["-I", "-X", "utf8", @"...\worldeditor.py"] for source.</param>
     /// <param name="work">The editor's work folder (PZ Mapping Tools, caches, projects, mods). Keep it the same across
     /// versions, e.g. %USERPROFILE%\PZWorldEditor or a standalone install's folder; null = the editor decides.</param>
-    public WorldEditorHost(string file, IEnumerable<string>? args = null, string? work = null)
+    /// <param name="mapillaryKey">The user's key for street pictures; null = the one in this process's environment, if any.</param>
+    public WorldEditorHost(string file, IEnumerable<string>? args = null, string? work = null, string? mapillaryKey = null)
     {
+        _mapillaryKey = mapillaryKey;
         _file = file;
         _args = args?.ToArray() ?? [];
         _work = work;
@@ -141,6 +145,7 @@ public sealed class WorldEditorHost : IAsyncDisposable
         psi.Environment["PZWE_NO_UPDATE_CHECK"] = "1";   // the host updates the editor, not the editor itself
         psi.Environment["PYTHONIOENCODING"] = "utf-8";
         if (_work is not null) psi.Environment["PZWE_ZOMBOID_ROOT"] = _work;
+        if (_mapillaryKey is not null) psi.Environment[MapillaryVariable] = _mapillaryKey;
 
         var proc = Process.Start(psi) ?? throw new InvalidOperationException("world editor: did not start");
         _proc = proc;

@@ -223,7 +223,8 @@ window.WorldView = (() => {
       el('div', { class: 'menu-head' }, el('span', { text: t(s.world ? 'worldFolder' : 'worldNone') }), s.world ? el('code', { text: s.worldDir }) : null),
       s.world ? item('save', t('worldCopy'), s.worldDir, copyWorld) : null,
       s.world ? item('refresh', t('worldNew'), t('worldSaveIntro'), newWorld, 'danger') : null,
-      item('folder', t('worldWorkChange'), t('worldWorkTitle', s.editor.work ?? '—'), pickWork));
+      item('folder', t('worldWorkChange'), t('worldWorkTitle', s.editor.work ?? '—'), pickWork),
+      item('key', t('worldKey'), t('worldKeyTitle'), askKey));
     const open = el('button', { class: 'btn sm', type: 'button', popovertarget: 'worldMenu' }, icon('more'), el('span', { text: t('worldMenu') }));
     menu.addEventListener('beforetoggle', () => {
       const r = open.getBoundingClientRect();
@@ -247,10 +248,39 @@ window.WorldView = (() => {
   async function setWork(dir) {
     const r = await busy(() => call('worldEditorWorkSet', { dir }));
     if (!r) return null;
-    if (W.ed) { W.ed.destroy(); W.ed = null; }
-    toast(t('worldWorkSet', r.work));
-    await load(true);
+    await editorAgain(t('worldWorkSet', r.work));
     return r;
+  }
+  async function editorAgain(said) {
+    if (W.ed) { W.ed.destroy(); W.ed = null; }
+    toast(said);
+    await load(true);
+  }
+
+  // The key for street pictures in the editor's photos. It is only ever sent to the app, never read back.
+  function askKey() {
+    const dlg = A.$('dlg');
+    const has = W.state.editor.mapillary;
+    const key = el('input', { type: 'password', id: 'mapillaryKey', autocomplete: 'off', spellcheck: 'false', maxlength: '4096', placeholder: has === 'saved' ? '••••••••' : 'MLY|…' });
+    const save = el('button', { class: 'btn primary', type: 'button', disabled: true, onclick: () => keep(key.value.trim()) }, icon('save'), el('span', { text: t('worldKeySave') }));
+    const keep = async value => {
+      dlg.close();
+      const r = await busy(() => call('worldEditorKeySet', { key: value }));
+      if (r) await editorAgain(t(r.saved ? 'worldKeySaved' : 'worldKeyRemoved'));
+    };
+    key.addEventListener('input', () => { save.disabled = !key.value.trim(); });
+    key.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!save.disabled) save.click(); } });
+    A.$('dlgBody').replaceChildren(
+      el('h3', { text: t('worldKeyHead') }),
+      el('p', { text: t('worldKeyWhat') }),
+      el('p', { class: 'hint' }, t('worldKeyHow') + ' ', el('a', { href: 'https://www.mapillary.com/dashboard/developers', target: '_blank', rel: 'noopener', text: 'mapillary.com/dashboard/developers' })),
+      has !== 'none' ? el('p', { class: 'hint', text: t(has === 'saved' ? 'worldKeyHas' : 'worldKeyVariable') }) : '',
+      el('label', { class: 'kick-reason' }, el('span', { text: t('worldKeyField') }), key),
+      el('p', { class: 'hint', text: t('worldKeyWhere') }),
+      el('div', { class: 'row' }, save,
+        has === 'saved' ? el('button', { class: 'btn', type: 'button', onclick: () => keep('') }, icon('x'), el('span', { text: t('worldKeyRemove') })) : ''));
+    dlg.showModal();
+    key.focus();
   }
 
   function render() {

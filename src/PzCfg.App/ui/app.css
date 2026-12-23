@@ -444,6 +444,7 @@ details.panel.fold { display: block; }
 .fold > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .fold[open] > summary { margin-bottom: 8px; }
 .banner.fold > summary::before { color: inherit; }
+.banner.fold > .btn { margin-top: var(--s2); }
 .fold > .hint { margin-bottom: 10px; }
 .todo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .todo + .todo { border-top: 1px solid var(--line); padding-top: 8px; }

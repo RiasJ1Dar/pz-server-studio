@@ -640,7 +640,7 @@ public sealed class PzTools(McpContext ctx)
     [McpServerTool(Name = "check_workshop_news", ReadOnly = true, Idempotent = true)]
     [Description("Compares the server's WorkshopItems= with the Workshop (asks Steam's public list; only the item numbers are sent). Status per item: current; " +
         "restart = updated after the running server was started, so players with the new version are refused until the server is restarted; old = the files on the disk are older; " +
-        "missing = not downloaded; gone = removed, hidden or for friends only. comparedWith: server (the dedicated server's files) or game (Steam's files of the game, for Host).")]
+        "missing = not downloaded; gone = removed, hidden or for friends only. notLoaded: mod ids of the list the running server started without (not installed, not for this game version, or a required mod is missing; list_mods says which). comparedWith: server (the dedicated server's files) or game (Steam's files of the game, for Host).")]
     public async Task<string> CheckWorkshopNews([Description("Server name; default: the first server")] string? server = null)
     {
         ServerConfig cfg;
@@ -651,7 +651,8 @@ public sealed class PzTools(McpContext ctx)
         {
             using var http = AppUpdate.NewClient(Program.AppVersion);
             var (items, where, run) = ModNews.Of(cfg, ids, await WorkshopNews.AskAsync(http, ids), o.InstallDir);
-            return Json(new { server = cfg.Name, running = run is not null, comparedWith = where, items });
+            var notLoaded = run is null ? [] : new ModsNotFound().Read(ServerLog.PathOf(cfg.ProfileDir, run.Host is not null), run.Started);
+            return Json(new { server = cfg.Name, running = run is not null, notLoaded, comparedWith = where, items });
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {

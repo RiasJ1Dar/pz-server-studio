@@ -66,4 +66,31 @@ public class ServerLogTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>The mods a running server left out, read while the log grows; an older log and half a line do not count.</summary>
+    [Fact]
+    public void ModsTheServerDidNotFindAreReadFromItsOwnLog()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "pzcfg-" + Guid.NewGuid().ToString("N") + ".txt");
+        const string head = "WARN : Mod          f:0 st:240,250,614 at ZomboidFileSystem.loadModAndRequired> required mod \"";
+        try
+        {
+            var log = new ModsNotFound();
+            Assert.Empty(log.Read(path, DateTime.Now));
+            File.WriteAllText(path, Sample[0] + "\n" + head + "Old\" not found\n");
+            Assert.Empty(log.Read(path, DateTime.Now.AddMinutes(5)));
+
+            var started = DateTime.Now.AddMinutes(-5);
+            Assert.Equal(["Old"], log.Read(path, started));
+            File.AppendAllText(path, "LOG  : Chat         f:0 st:1> required mod \"Said\" not found\n" + head + "Cool Mod\" not");
+            Assert.Equal(["Old"], log.Read(path, started));
+            File.AppendAllText(path, " found\r\n" + head + "Old\" not found\r\n");
+            Assert.Equal(["Old", "Cool Mod"], log.Read(path, started));
+
+            // The server was started again: a new, shorter log.
+            File.WriteAllText(path, Sample[0] + "\n");
+            Assert.Empty(log.Read(path, started));
+        }
+        finally { File.Delete(path); }
+    }
 }

@@ -42,6 +42,17 @@ T.run(async () => {
   main.querySelector('.banner.fold summary').click(); await T.sleep(100); await ConsoleView.polled(true);
   T.check('what was opened stays open', main.querySelector('.banner.fold').open);
   main.querySelector('.banner.fold summary').click(); await T.sleep(100);
+  server.modsNotFound = ['CoolMod', 'Other Mod'];
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+  T.check('mods the server did not find are marked before the outdated ones', T.$('srvMods').textContent === App.t('modLostMark') + '2' && T.$('srvMods').title.includes('Lift'), T.$('srvMods').outerHTML);
+  T.check('and explained first', main.querySelector('.banner.fold').textContent.includes('CoolMod, Other Mod'), main.textContent);
+  main.querySelector('.banner.fold summary').click(); await T.sleep(100); await T.shot('mods-not-found');
+  T.check('with a way to the list of mods', T.button(main.querySelector('.banner.fold'), App.t('modLostOpen')));
+  main.querySelector('.banner.fold summary').click(); await T.sleep(100);
+  server.modsNotFound = [];
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+  T.check('nothing is left of it when they are found', !main.textContent.includes('CoolMod') && T.$('srvMods').textContent.includes(App.t('modNewsMark')), main.textContent);
+
   const kicks = [...main.querySelectorAll('button')].filter(b => b.textContent === App.t('rcKick'));
   T.check('the host cannot be kicked', kicks.length === 1, kicks.length);
   T.check('nothing is cut', !T.cut().length, T.cut().join(' | '));

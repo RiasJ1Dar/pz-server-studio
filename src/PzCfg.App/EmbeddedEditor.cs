@@ -28,12 +28,12 @@ internal static class EmbeddedEditor
         {
             var py = Path.Combine(src, ".venv", "Scripts", "python.exe");
             var work = given ?? (settings.WorldEditorWork is { Length: > 0 } c && Directory.Exists(c) ? c : WorldEditorApp.WorkDir(src));
-            return (new WorldEditorHost(File.Exists(py) ? py : "python.exe", ["-I", "-X", "utf8", Path.Combine(src, "worldeditor.py")], work), work);
+            return (new WorldEditorHost(File.Exists(py) ? py : "python.exe", ["-I", "-X", "utf8", Path.Combine(src, "worldeditor.py")], work, Secret.Read(settings.MapillaryKey)), work);
         }
         if (Bundled() is { } exe)
         {
             var work = given ?? WorkDir(settings);
-            return (new WorldEditorHost(exe, null, work), work);
+            return (new WorldEditorHost(exe, null, work, Secret.Read(settings.MapillaryKey)), work);
         }
         return (null, null);
     }

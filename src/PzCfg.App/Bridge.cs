@@ -60,6 +60,7 @@ public sealed partial class Bridge
                 "updateCheck" => await UpdateCheckAsync(p),
                 "updateApply" => await UpdateApplyAsync(),
                 "worldEditorWorkSet" => await WorldEditorWorkSetAsync(p),
+                "worldEditorKeySet" => await WorldEditorKeySetAsync(p),
                 "launchServerUpdate" => await LaunchServerUpdateAsync(p, null),
                 "launchServerInstall" => await LaunchServerInstallAsync(p),
                 "worldEditorOpen" => await WorldEditorOpenAsync(p),
@@ -820,19 +821,23 @@ public sealed partial class Bridge
 
     private string RconError(RconException ex) => Texts.Error(ex.Error);
 
-    /// <summary>Whether the server runs, its RCON settings and, when it answers, who is online.</summary>
+    private readonly ModsNotFound _modsNotFound = new();
+
+    /// <summary>Whether the server runs, its RCON settings, the mods it did not load and, when it answers, who is online.</summary>
     private async Task<JsonNode?> RconStateAsync(JsonObject p)
     {
         var cfg = OpenLocked(p["server"]!.GetValue<string>());
         var (port, pwd) = RconApi.Settings(cfg);
         var running = await Task.Run(() => ServerProcess.Find(cfg.ProfileDir, cfg.Name));
-        var host = running.Count > 0 ? await Task.Run(() => ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name)) : null;
+        var run = running.Count > 0 ? await Task.Run(() => ServerProcess.Running(cfg.ProfileDir, cfg.Name)) : null;
+        var host = run is not null ? run.Host : running.Count > 0 ? await Task.Run(() => ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name)) : null;
         var res = new JsonObject
         {
             ["port"] = port,
             ["hasPassword"] = pwd.Length > 0,
             ["running"] = running.Count > 0,
             ["host"] = host,
+            ["modsNotFound"] = run is null ? new JsonArray() : ToNode(_modsNotFound.Read(ServerLog.PathOf(cfg.ProfileDir, run.Host is not null), run.Started)),
         };
         // quick: only whether the process lives. A server that is shutting down no longer answers its remote console.
         if (running.Count > 0 && pwd.Length > 0 && port > 0 && p["quick"]?.GetValue<bool>() != true)
@@ -926,6 +931,8 @@ public sealed class Settings
     public string? WorldEditorDir { get; set; }
     /// <summary>The embedded world editor's work folder (PZWE_ZOMBOID_ROOT); null = found (see EmbeddedEditor.WorkDir).</summary>
     public string? WorldEditorWork { get; set; }
+    /// <summary>The user's Mapillary key for the embedded editor, readable by this Windows user only (see <see cref="Secret"/>).</summary>
+    public string? MapillaryKey { get; set; }
     /// <summary>Look for a new version of this app at start (once a day); null = yes.</summary>
     public bool? UpdateCheck { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }

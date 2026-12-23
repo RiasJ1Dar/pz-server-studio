@@ -33,6 +33,9 @@ public static class ServerLog
         return File.Exists(host) && (!File.Exists(own) || File.GetLastWriteTimeUtc(host) > File.GetLastWriteTimeUtc(own)) ? host : own;
     }
 
+    /// <summary>The log of a server whose kind is known.</summary>
+    public static string PathOf(string profileDir, bool hosted) => System.IO.Path.Combine(profileDir, hosted ? HostFileName : FileName);
+
     private static readonly Regex Head = new(@"^(LOG|WARN|ERROR|DEBUG|TRACE|INFO|SEVERE)\s*:\s*(\S+)\s+(?:f:\d+\s*)?(?:st:[\d,]+\s*)?(?:at\s+(.*?))?\s*>\s?(.*)$");
     // Lua of a mod: "at Lua((MOD:Rabbit Hash, KY [B42+ Update])).File.lua"; the game's own Lua is "Lua(Vanilla)".
     private static readonly Regex LuaMod = new(@"^Lua\(\(MOD:(.+)\)\)", RegexOptions.IgnoreCase);
@@ -130,5 +133,43 @@ public static class ServerLog
         };
         if (shown.Count > max) shown = shown.GetRange(shown.Count - max, max);
         return new LogTail(path, true, info.Length, info.LastWriteTime, errors, warnings, modProblems, shown, truncated);
+    }
+}
+
+/// <summary>
+/// The mods of its list a running server did not load. While it starts the game writes <c>required mod "X" not found</c>
+/// when X is not installed, is not for this version of the game, or needs a mod that is missing; it goes on without X. Reads only what was added to the log since the last call.
+/// </summary>
+public sealed class ModsNotFound
+{
+    private const int Most = 16 * 1024 * 1024; // of the log in one call
+    private static readonly Regex Told = new(@"^WARN\s*:.*?>\s?required mod ""([^""]+)"" not found\s*$");
+    private readonly List<string> _ids = [];
+    private (string Path, DateTime Started) _of;
+    private long _at;
+
+    /// <param name="started">When the server's process was started: an older log is not its own.</param>
+    public IReadOnlyList<string> Read(string path, DateTime started)
+    {
+        lock (_ids)
+        {
+            if (_of != (path, started)) { _of = (path, started); _at = 0; _ids.Clear(); }
+            try
+            {
+                if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) < started.ToUniversalTime()) return [];
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (fs.Length < _at) { _at = 0; _ids.Clear(); }
+                fs.Seek(_at, SeekOrigin.Begin);
+                var bytes = new byte[Math.Min(fs.Length - _at, Most)];
+                var n = fs.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+                var end = Array.LastIndexOf(bytes, (byte)'\n', n - 1, n) + 1; // the last line may still be being written
+                if (end == 0) return _ids.ToArray();
+                _at += end;
+                foreach (var line in Encoding.UTF8.GetString(bytes, 0, end).Split('\n'))
+                    if (Told.Match(line) is { Success: true } m && !_ids.Contains(m.Groups[1].Value)) _ids.Add(m.Groups[1].Value);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return _ids.ToArray();
+        }
     }
 }

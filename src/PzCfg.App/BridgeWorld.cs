@@ -236,6 +236,9 @@ public sealed partial class Bridge
                 ["repo"] = WorldEditorApp.Repo,
                 ["embedded"] = embedded,
                 ["work"] = embedded ? _editorWork : null,
+                // Only whether there is a key: the key itself never goes back to the page.
+                ["mapillary"] = !embedded ? null : Secret.Read(_settings.MapillaryKey) is not null ? "saved"
+                    : Environment.GetEnvironmentVariable(WorldEditorHost.MapillaryVariable) is { Length: > 0 } ? "variable" : "none",
             },
             ["profileMods"] = ProfileModsDir,
             ["mods"] = list,
@@ -406,16 +409,30 @@ public sealed partial class Bridge
         if (!Directory.Exists(dir)) throw new InvalidOperationException(Texts.Error(new ValueError("world.noWork", dir)));
         _settings.WorldEditorWork = dir;
         _settings.Save();
+        var modsDir = await RestartEditorAsync();
+        return new JsonObject { ["dir"] = dir, ["known"] = known, ["work"] = _editorWork, ["modsDir"] = modsDir };
+    }
+
+    /// <summary>The embedded editor starts again with the settings of now; returns its mods folder.</summary>
+    private async Task<string?> RestartEditorAsync()
+    {
         var old = EditorHost;
         (EditorHost, _editorWork) = EmbeddedEditor.Create(_settings);
         if (old is not null) await old.DisposeAsync();
-        string? modsDir = null;
-        if (EditorHost is not null)
-        {
-            try { modsDir = (await EditorHost.EnsureStartedAsync()).ModsDir; }
-            catch (InvalidOperationException ex) { throw new InvalidOperationException(Texts.Error(new ValueError("world.editorFailed", ex.Message)), ex); }
-        }
-        return new JsonObject { ["dir"] = dir, ["known"] = known, ["work"] = _editorWork, ["modsDir"] = modsDir };
+        if (EditorHost is null) return null;
+        try { return (await EditorHost.EnsureStartedAsync()).ModsDir; }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(Texts.Error(new ValueError("world.editorFailed", ex.Message)), ex); }
+    }
+
+    /// <summary>Keeps <c>p.key</c> as the Mapillary key of the embedded editor (empty = forgets it) and starts the editor again with it.</summary>
+    private async Task<JsonNode?> WorldEditorKeySetAsync(JsonObject p)
+    {
+        var key = (p["key"]?.GetValue<string>() ?? "").Trim();
+        if (key.Length > 4096 || key.Any(c => c is < '!' or > '~')) throw new InvalidOperationException(Texts.Error(new ValueError("world.badKey")));
+        _settings.MapillaryKey = key.Length == 0 ? null : Secret.Protect(key);
+        _settings.Save();
+        await RestartEditorAsync();
+        return new JsonObject { ["saved"] = key.Length > 0 };
     }
 
     /// <summary>The user shows where the world editor is (a folder with worldeditor.py).</summary>

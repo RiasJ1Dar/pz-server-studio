@@ -55,4 +55,28 @@ T.run(async () => {
 
   await T.view('map');
   T.check('the map has its help', !has(T.$('mapSide'), 'mapHelp', 'mapHint', 'profession').length);
+
+  await T.view('world');
+  const st = structuredClone(await App.call('worldState', { server: App.S.server }));
+  Object.assign(st.editor, { embedded: true, mapillary: 'none' });
+  const keys = [];
+  Object.assign(window.__fake, { worldState: () => structuredClone(st),
+    worldEditorKeySet: p => { keys.push(p.key); st.editor.mapillary = p.key ? 'saved' : 'none'; return { saved: !!p.key }; } });
+  const ask = async () => {
+    await T.wait('the menu of the world', () => T.$('worldMenu') && T.button(T.$('worldMenu'), App.t('worldKey')) && !T.button(T.$('worldMenu'), App.t('worldKey')).disabled);
+    T.$('worldMenu').showPopover(); await T.sleep(100);
+    T.button(T.$('worldMenu'), App.t('worldKey')).click(); await T.sleep(200);
+    return T.$('dlgBody');
+  };
+  await WorldView.serverChanged?.(); await T.sleep(500);
+  let d = await ask();
+  await T.shot('mapillary-key');
+  T.check('the key is not shown and an empty one is not saved', T.$('mapillaryKey').type === 'password' && T.button(d, App.t('worldKeySave')).disabled && !T.button(d, App.t('worldKeyRemove')));
+  T.$('mapillaryKey').value = ' MLY|1|abc '; T.$('mapillaryKey').dispatchEvent(new Event('input'));
+  T.button(d, App.t('worldKeySave')).click(); await T.sleep(500);
+  T.check('the key is saved', keys.join() === 'MLY|1|abc' && !T.$('dlg').open, keys.join());
+  d = await ask();
+  T.check('a saved key is told of, not shown', d.textContent.includes(App.t('worldKeyHas')) && !T.$('mapillaryKey').value);
+  T.button(d, App.t('worldKeyRemove')).click(); await T.sleep(500);
+  T.check('and can be removed', keys.length === 2 && keys[1] === '', keys.join());
 });
