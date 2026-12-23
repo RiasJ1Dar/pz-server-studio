@@ -134,8 +134,8 @@ public sealed partial class Bridge
             ["error"] = error,
             ["running"] = run is not null,
             ["where"] = where,
-            // A server started with Steam downloads new versions of its mods itself.
-            ["autoUpdate"] = Launcher.Options(_settings) is var o && (o.UpdateMods || o.Steam),
+            // A server started with Steam downloads new versions of its mods itself; without Steam that takes steamcmd.
+            ["autoUpdate"] = Launcher.Options(_settings) is var o && (o.Steam || o.UpdateMods && o.SteamCmd is not null),
             ["items"] = ToNode(items),
         };
     }

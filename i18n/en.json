@@ -525,7 +525,7 @@
     "rcRefresh": "Refresh",
     "rcOnline": "Online now: {0}",
     "rcReason": "Reason (optional)",
-    "rcReasonExample": "For example: cheating. The player sees this text",
+    "rcReasonExample": "For example: cheating. Keep it short: the game shows it in one line",
     "rcKick": "Kick",
     "rcKickConfirm": "They can join again. To stop that, ban them on the Players tab.",
     "rcKickTitle": "Kick player {0}?",

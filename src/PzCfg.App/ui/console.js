@@ -71,7 +71,7 @@ window.ConsoleView = (() => {
 
   // Who is kicked is clear from the button; why is asked only then.
   function askKick(name) {
-    const reason = el('input', { type: 'text', maxlength: '200', placeholder: t('rcReasonExample'), id: 'kickReason' });
+    const reason = el('input', { type: 'text', maxlength: '80', placeholder: t('rcReasonExample'), id: 'kickReason' });
     const kick = () => { $('dlg').close(); run('kick', { user: name, text: reason.value.trim() }, t('rcKicked', name)); };
     reason.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); kick(); } });
     $('dlgBody').replaceChildren(
