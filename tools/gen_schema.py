@@ -109,6 +109,10 @@ def sandbox_options(src, game_dir, javap):
         args = split_args(a)
         trm = re.search(r'setTranslation\("([^"]+)"\)', chain or '')
         d = {'key': name, 'type': t.lower(), 'tr': trm.group(1) if trm else name.split('.')[-1]}
+        # The names of the values can have their own id: WaterShut shows Sandbox_Shutoff_option1, not Sandbox_WaterShut_option1.
+        vtm = re.search(r'setValueTranslation\("([^"]+)"\)', chain or '')
+        if vtm and vtm.group(1) != d['tr']:
+            d['valueTr'] = vtm.group(1)
         if t in ('Integer', 'Double'):
             d.update(min=num(args[0]), max=num(args[1]), default=num(args[2]))
             if t == 'Double':
@@ -169,7 +173,8 @@ def main():
     for d in srv:
         d['group'] = where.get(('INI', d['key']))
     for d in sand:
-        d['page'] = where.get(('Sandbox', d['key']))
+        # The server's settings screen lists these two but shows no control for them: only the number of days works there.
+        d['page'] = None if d['key'] in ('WaterShut', 'ElecShut') else where.get(('Sandbox', d['key']))
     schema = {
         'gameVersion': version,
         'sandboxFileVersion': 6,

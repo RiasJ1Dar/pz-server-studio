@@ -134,7 +134,7 @@ public sealed class Catalog
         Add("server._anticheat", "server", Texts.Get("sections", "_anticheat")!, false);
         Add("server._hidden", "server", Texts.Get("sections", "_hidden")!, false);
         foreach (var p in Schema.SandboxPages.Where(p => p.ModName is null))
-            Add("sandbox." + p.Id, "sandbox", Game.Get("Sandbox_" + p.Id, Texts.GameLang) ?? p.Id, false);
+            Add("sandbox." + p.Id, "sandbox", Calm(Game.Get("Sandbox_" + p.Id, Texts.GameLang) ?? p.Id), false);
         Add("sandbox._hidden", "sandbox", Texts.Get("sections", "_hidden")!, false);
         foreach (var p in Schema.SandboxPages.Where(p => p.ModName is not null))
             Add("sandbox." + p.Id, "mods",
@@ -149,6 +149,18 @@ public sealed class Catalog
         ?? Game.Get("UI_ServerSettingGroup_" + id, Texts.GameLang)
         ?? id;
 
+    /// <summary>
+    /// The game's text in the chosen language; when the game has none, this program's (gameTexts: a translation the game lacks,
+    /// or a description no language has); then the game's English. The source is "app" only for texts the game does not have at all.
+    /// </summary>
+    private (string? Text, string? Source) GameText(string key)
+    {
+        if (Exact(key) is { } own) return (own, "game");
+        var english = Game.Get(key, Texts.GameLang);
+        if (Texts.Get("gameTexts", key) is { } text) return (text, english is null ? "app" : "game");
+        return (english, english is null ? null : "game");
+    }
+
     public OptionView View(OptionDef d, ServerConfig? cfg)
     {
         var gl = Texts.GameLang;
@@ -160,10 +172,9 @@ public sealed class Catalog
         {
             name = Texts.Get("names", d.Key) ?? SplitCamel(d.Key);
             var tip = "UI_ServerOption_" + d.Key + "_tooltip";
-            (desc, src) = Game.GetExact(tip, gl) is { } g1 ? (g1, "game")
+            (desc, src) = Exact(tip) is { } g1 ? (g1, "game")
                 : Texts.Get("desc", d.Key) is { } ownDesc ? (ownDesc, "app")
-                : Game.Get(tip, gl) is { } g2 ? (g2, "game")
-                : (null, null);
+                : GameText(tip);
             if (d.Type == OptionType.Enum)
             {
                 var own = Texts.Enum(d.Key == "BadWordPolicy" ? "BadWordPolicy" : "AntiCheat");
@@ -176,12 +187,16 @@ public sealed class Catalog
         else
         {
             var tr = d.Tr ?? d.Key.Split('.')[^1];
-            name = (Game.Get("Sandbox_" + tr, gl) ?? SplitCamel(d.Key.Split('.')[^1])).TrimEnd(':', ' ');
-            desc = Game.Get("Sandbox_" + tr + "_tooltip", gl) ?? Game.Get("Sandbox_" + tr + "_help", gl);
-            src = desc is null ? null : "game";
+            name = (GameText("Sandbox_" + tr).Text ?? SplitCamel(d.Key.Split('.')[^1])).TrimEnd(':', ' ');
+            if (d.ModName is null) name = Calm(name);
+            (desc, src) = GameText("Sandbox_" + tr + "_tooltip");
+            var help = GameText("Sandbox_" + tr + "_help");
+            if (desc is null) (desc, src) = help;
+            else if (help.Text is { } more && more != desc) desc += "\n" + more;
+            if (d.ModName is null && Texts.Get("notes", d.Key) is { } note) desc = desc is null ? note : desc + "\n" + note;
             if (d.Type == OptionType.Enum)
                 labels = Enumerable.Range(1, d.Count)
-                    .Select(i => Game.Get("Sandbox_" + (d.ValueTr ?? tr) + "_option" + i, gl) ?? i.ToString(CultureInfo.InvariantCulture))
+                    .Select(i => GameText("Sandbox_" + (d.ValueTr ?? tr) + "_option" + i).Text ?? i.ToString(CultureInfo.InvariantCulture))
                     .ToList();
         }
         var value = cfg?.GetFileValue(d);
@@ -196,6 +211,33 @@ public sealed class Catalog
     }
 
     public IReadOnlyList<OptionView> Views(ServerConfig? cfg) => Schema.All.Select(d => View(d, cfg)).ToList();
+
+    /// <summary>
+    /// The game's own text in the chosen language. Where it says something wrong ("Generators: 4 = often" for Rare), gameFixes
+    /// has the right words together with the wrong ones, so a text the game or a mod has since corrected is left alone.
+    /// </summary>
+    private string? Exact(string key)
+    {
+        var text = Game.GetExact(key, Texts.GameLang);
+        return text is not null && Texts.Root["gameFixes"]?[key] is JsonObject fix && fix["was"]?.GetValue<string>() == text
+            ? fix["text"]!.GetValue<string>() : text;
+    }
+
+    /// <summary>The Ukrainian game writes a third of the names in capitals and the rest normally: "СТАРТОВИЙ РІК" becomes "Стартовий рік".</summary>
+    public static string Calm(string s)
+    {
+        static bool Cyrillic(char c) => c is >= '\u0400' and <= '\u04FF';
+        if (s.Count(c => Cyrillic(c) && char.IsUpper(c)) < 2 || s.Any(char.IsLower)) return s;
+        var chars = s.ToCharArray();
+        var first = true;
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (!char.IsLetter(chars[i])) continue;
+            if (!first && Cyrillic(chars[i])) chars[i] = char.ToLowerInvariant(chars[i]);
+            first = false;
+        }
+        return new string(chars);
+    }
 
     public static string SplitCamel(string s)
     {

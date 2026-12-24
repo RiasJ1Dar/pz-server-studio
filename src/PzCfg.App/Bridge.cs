@@ -392,6 +392,7 @@ public sealed partial class Bridge
         {
             ["server"] = server,
             ["options"] = ToNode(views),
+            ["links"] = ToNode(SandboxLinks.All),
             ["sections"] = ToNode(cat.Sections(views)),
             ["files"] = new JsonObject
             {

@@ -80,6 +80,8 @@
     "generated": "filled in by the game",
     "descOwn": "description by this program",
     "noDesc": "Neither the game nor this program has a description.",
+    "linkDiffers": "The numbers the server uses now differ from this choice: {0}.",
+    "linkFix": "Fill in this choice's numbers",
     "changedOnly": "Changed only",
     "showAll": "All options",
     "sandboxMissing": "There is no SandboxVars.lua yet. The game creates it on the server's first start.",
@@ -1081,6 +1083,28 @@
     "UsePhysicsHitReaction": "Characters react to hits with physics (ragdoll).",
     "ChatMessageCharacterLimit": "Maximum length of one chat message, in characters.",
     "ChatMessageSlowModeTime": "Minimum pause between one player's messages, in seconds."
+  },
+  "gameTexts": {
+    "Sandbox_AbundantLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 7.",
+    "Sandbox_AnimalMilkIncModifier_tooltip": "How fast animals produce milk. Compared with value 4: 1 is 30 times faster, 2 is 5 times, 3 is 2.5 times; 5 is 0.7 of the normal speed, 6 is 0.2.",
+    "Sandbox_AnimalWoolIncModifier_tooltip": "How fast animals grow wool. Compared with value 4: 1 is 30 times faster, 2 is 5 times, 3 is 2.5 times; 5 is 0.7 of the normal speed, 6 is 0.2.",
+    "Sandbox_CommonLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 6.",
+    "Sandbox_DayLength_tooltip": "How much real time one in-game day takes.",
+    "Sandbox_ExtremeLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 3.",
+    "Sandbox_GeneratorTileRange_tooltip": "How many tiles around it a generator supplies with electricity.",
+    "Sandbox_InsaneLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 2.",
+    "Sandbox_NormalLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 5.",
+    "Sandbox_RareLootFactor_tooltip": "Affects only generators: multiplies the chance to find one when generator spawning is set to 4.",
+    "Sandbox_StartYear_tooltip": "The year the world starts in: 1 is 1993, 2 is 1994 and so on.",
+    "Sandbox_ZDoorOpeningPercentage_tooltip": "What percentage of zombies can open doors. Works only when zombie cognition is set to 4 (random)."
+  },
+  "notes": {
+    "WaterShut": "Has no effect on a server: it reads only the number of days (WaterShutModifier). The game uses this range only when it creates a single-player world.",
+    "ElecShut": "Has no effect on a server: it reads only the number of days (ElecShutModifier). The game uses this range only when it creates a single-player world.",
+    "WaterShutModifier": "A number of days. -1: no water from the start. 2147483647: never shuts off.",
+    "ElecShutModifier": "A number of days. -1: no electricity from the start. 2147483647: never shuts off.",
+    "ZombieRespawn": "This choice fills in the respawn hours and multiplier below; the server uses only those numbers.",
+    "ZombieMigrate": "This choice fills in the redistribute hours below; the server uses only that number."
   },
   "caps": {
     "LoginOnServer": [

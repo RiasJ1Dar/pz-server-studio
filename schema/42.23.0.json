@@ -1195,9 +1195,10 @@
    "key": "WaterShut",
    "type": "enum",
    "tr": "WaterShut",
+   "valueTr": "Shutoff",
    "count": 9,
    "default": 2,
-   "page": "WorldOptions"
+   "page": null
   },
   {
    "key": "ElecShut",
@@ -1205,12 +1206,13 @@
    "tr": "ElecShut",
    "count": 9,
    "default": 2,
-   "page": "WorldOptions"
+   "page": null
   },
   {
    "key": "AlarmDecay",
    "type": "enum",
    "tr": "AlarmDecay",
+   "valueTr": "Shutoff",
    "count": 6,
    "default": 2,
    "page": "WorldOptions"
@@ -1712,6 +1714,7 @@
    "key": "PlantAbundance",
    "type": "enum",
    "tr": "PlantAbundance",
+   "valueTr": "FarmingAmount",
    "count": 5,
    "default": 3,
    "page": null
@@ -1728,6 +1731,7 @@
    "key": "Helicopter",
    "type": "enum",
    "tr": "Helicopter",
+   "valueTr": "HelicopterFreq",
    "count": 4,
    "default": 2,
    "page": "Meta"
@@ -1736,6 +1740,7 @@
    "key": "MetaEvent",
    "type": "enum",
    "tr": "MetaEvent",
+   "valueTr": "MetaEventFreq",
    "count": 3,
    "default": 2,
    "page": "Meta"
@@ -1744,6 +1749,7 @@
    "key": "SleepingEvent",
    "type": "enum",
    "tr": "SleepingEvent",
+   "valueTr": "MetaEventFreq",
    "count": 3,
    "default": 1,
    "page": "Meta"
@@ -1926,6 +1932,7 @@
    "key": "VehicleStoryChance",
    "type": "enum",
    "tr": "VehicleStoryChance",
+   "valueTr": "SurvivorHouseChance",
    "count": 7,
    "default": 3,
    "page": "Meta"
@@ -1934,6 +1941,7 @@
    "key": "ZoneStoryChance",
    "type": "enum",
    "tr": "ZoneStoryChance",
+   "valueTr": "SurvivorHouseChance",
    "count": 7,
    "default": 3,
    "page": "Meta"
@@ -2139,6 +2147,7 @@
    "key": "AnimalStatsModifier",
    "type": "enum",
    "tr": "AnimalStatsModifier",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 4,
    "page": "Animal"
@@ -2147,6 +2156,7 @@
    "key": "AnimalMetaStatsModifier",
    "type": "enum",
    "tr": "AnimalMetaStatsModifier",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 4,
    "page": null
@@ -2155,6 +2165,7 @@
    "key": "AnimalPregnancyTime",
    "type": "enum",
    "tr": "AnimalPregnancyTime",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 2,
    "page": "Animal"
@@ -2163,6 +2174,7 @@
    "key": "AnimalAgeModifier",
    "type": "enum",
    "tr": "AnimalAgeModifier",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 3,
    "page": "Animal"
@@ -2171,6 +2183,7 @@
    "key": "AnimalMilkIncModifier",
    "type": "enum",
    "tr": "AnimalMilkIncModifier",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 3,
    "page": "Animal"
@@ -2179,6 +2192,7 @@
    "key": "AnimalWoolIncModifier",
    "type": "enum",
    "tr": "AnimalWoolIncModifier",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 3,
    "page": "Animal"
@@ -2218,6 +2232,7 @@
    "key": "AnimalEggHatch",
    "type": "enum",
    "tr": "AnimalEggHatch",
+   "valueTr": "AnimalSpeed",
    "count": 6,
    "default": 3,
    "page": "Animal"
@@ -2233,6 +2248,7 @@
    "key": "AnimalTrackChance",
    "type": "enum",
    "tr": "AnimalTrackChance",
+   "valueTr": "HouseAlarmFrequency",
    "count": 6,
    "default": 4,
    "page": "Animal"
@@ -2241,6 +2257,7 @@
    "key": "AnimalPathChance",
    "type": "enum",
    "tr": "AnimalPathChance",
+   "valueTr": "HouseAlarmFrequency",
    "count": 6,
    "default": 4,
    "page": "Animal"

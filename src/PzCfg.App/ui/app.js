@@ -444,7 +444,7 @@ function card(o, sectionLabel) {
     cb.addEventListener('change', () => { lbl.textContent = cb.checked ? t('on') : t('off'); });
     ctl.append(el('label', { class: 'switch' }, cb, lbl));
   } else if (o.type === 'enum') {
-    const opts = (o.enumLabels ?? []).map((l, i) => el('option', { value: String(i + 1), text: `${i + 1} — ${l}` }));
+    const opts = (o.enumLabels ?? []).map((l, i) => el('option', { value: String(i + 1), text: l === String(i + 1) ? l : `${i + 1} — ${l}` }));
     if (value && !opts.some(x => x.value === value)) opts.push(el('option', { value, text: value }));
     const sel = el('select', { 'aria-label': o.name, onchange: e => onValue(e.target.value) }, opts);
     sel.value = value;
@@ -479,11 +479,13 @@ function card(o, sectionLabel) {
 
   const descSrc = o.descriptionSource === 'app' && S.mode !== 'simple' ? el('span', { class: 'badge', text: t('descOwn') }) : null;
   box.append(el('div', { class: 'desc' }, o.description ?? t('noDesc'), descSrc ? ' ' : null, descSrc));
+  if (linksOf(o)) { const l = el('div', { class: 'linked', 'data-link': '1' }); paintLink(o, l); box.append(l); }
   box.append(el('div', { class: 'err', hidden: !S.errors.has(o.id), text: S.errors.get(o.id) ?? '' }));
 
   const foot = el('div', { class: 'foot' });
   if (o.default !== null && o.default !== undefined && !locked) {
-    const shown = o.type === 'enum' ? `${o.default} — ${(o.enumLabels ?? [])[Number(o.default) - 1] ?? ''}`
+    const defLabel = (o.enumLabels ?? [])[Number(o.default) - 1] ?? '';
+    const shown = o.type === 'enum' ? (defLabel === o.default ? defLabel : `${o.default} — ${defLabel}`)
       : o.type === 'boolean' ? (o.default === 'true' ? t('on') : t('off'))
       : (o.default === '' ? '""' : o.default);
     foot.append(el('span', {}, t('default') + ': ', el('code', { text: shown })));
@@ -499,10 +501,25 @@ function card(o, sectionLabel) {
   return box;
 }
 
-function resetDefault(o) {
-  change(o, o.default);
+function redrawCard(o) {
   const old = document.getElementById('opt-' + o.id);
   if (old) old.replaceWith(card(o, old.querySelector('.badge.sec')?.textContent ?? null));
+}
+function resetDefault(o) { change(o, o.default); redrawCard(o); }
+
+// Some choices (how many zombies, respawn, migration) only fill in other numbers, and the server reads just those (SandboxLinks.cs).
+const linksOf = o => (o.kind === 'sandbox' ? S.data.links?.[o.key] : null);
+const linkedNumbers = o => Object.entries(linksOf(o) ?? {})
+  .map(([key, values]) => ({ number: S.byId.get('sandbox:' + key), value: values[shownValue(o)] })).filter(x => x.number && x.value !== undefined);
+function fillLinked(o) {
+  for (const { number, value } of linkedNumbers(o))
+    if (Number(shownValue(number)) !== Number(value)) { change(number, value); redrawCard(number); }
+}
+function paintLink(o, box) {
+  const other = linkedNumbers(o).filter(x => Number(shownValue(x.number)) !== Number(x.value));
+  box.hidden = !other.length;
+  box.replaceChildren(...(other.length ? [t('linkDiffers', other.map(x => `${x.number.name} — ${shownValue(x.number)} (${x.value})`).join('; ')), ' ',
+    el('button', { class: 'link', type: 'button', text: t('linkFix'), onclick: () => fillLinked(o) })] : []));
 }
 
 const validateTimers = new Map();
@@ -518,11 +535,13 @@ function change(o, v) {
     updateSave();
   }, 120));
   refreshCard(o);
+  fillLinked(o);
   updateSave();
   renderNavDots();
 }
 
 function refreshCard(o) {
+  for (const l of document.querySelectorAll('[data-link]')) paintLink(S.byId.get(l.closest('.opt').id.slice(4)), l);
   const box = document.getElementById('opt-' + o.id);
   if (!box) return;
   box.classList.toggle('changed', S.pending.has(o.id));

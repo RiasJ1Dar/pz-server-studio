@@ -54,7 +54,7 @@ T.run(async () => {
   await T.shot('search');
 
   await T.view('map');
-  T.check('the map has its help', !has(T.$('mapSide'), 'mapHelp', 'mapHint', 'profession').length);
+  await T.wait('the map has its help', () => !has(T.$('mapSide'), 'mapHelp', 'mapHint', 'profession').length, () => has(T.$('mapSide'), 'mapHelp', 'mapHint', 'profession').join());
 
   await T.view('world');
   const st = structuredClone(await App.call('worldState', { server: App.S.server }));

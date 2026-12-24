@@ -431,7 +431,8 @@ public sealed class PzTools(McpContext ctx)
     }
 
     [McpServerTool(Name = "set_options", Destructive = false, Idempotent = true)]
-    [Description("Changes options. All values are checked first; if any is invalid nothing is written. Otherwise the current files are backed up and the new values written. Takes effect on the next server start.")]
+    [Description("Changes options. All values are checked first; if any is invalid nothing is written. Otherwise the current files are backed up and the new values written. " +
+                 "Zombies, ZombieRespawn and ZombieMigrate also set the ZombieConfig numbers the server really uses, like the game's settings screen (see alsoSet); a number given in the same call is kept. Takes effect on the next server start.")]
     public string SetOptions(
         [Description("The changes")] OptionInput[] changes,
         [Description("Server name; default: the first server")] string? server = null,
@@ -456,11 +457,14 @@ public sealed class PzTools(McpContext ctx)
                 }
             }
             if (errors.Count > 0) return Json(new { ok = false, written = 0, errors });
-            var r = cfg.Apply(ctx.Workspace.SchemaFor(cfg), list);
+            var schema = ctx.Workspace.SchemaFor(cfg);
+            var linked = SandboxLinks.Follow(schema, list);
+            var r = cfg.Apply(schema, list.Concat(linked));
             return Json(new
             {
                 ok = r.Ok,
                 written = r.Written,
+                alsoSet = r.Ok && linked.Count > 0 ? linked.Select(c => new { key = c.Key, value = c.Value }) : null,
                 backup = r.BackupDir,
                 errors = r.Errors.Select(e => new { key = e.Key, kind = e.Kind.ToString().ToLowerInvariant(), error = texts.Error(e.Error) }),
                 note = !r.Ok ? "Nothing was written." : cfg.Save is not null ? "Takes effect the next time the save is loaded." : "Takes effect on the next server start.",

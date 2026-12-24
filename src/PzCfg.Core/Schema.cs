@@ -41,7 +41,7 @@ public sealed class OptionDef
     public string? Group { get; init; }
     /// <summary>Sandbox translation id: Sandbox_&lt;Tr&gt;.</summary>
     public string? Tr { get; init; }
-    /// <summary>Enum labels id: Sandbox_&lt;ValueTr&gt;_option&lt;n&gt; (a mod's valueTranslation); null means <see cref="Tr"/>.</summary>
+    /// <summary>Enum labels id: Sandbox_&lt;ValueTr&gt;_option&lt;n&gt; (setValueTranslation, a mod's valueTranslation); null means <see cref="Tr"/>.</summary>
     public string? ValueTr { get; init; }
     /// <summary>The mod that adds this option (media\sandbox-options.txt); null for the game's own.</summary>
     public string? ModId { get; init; }
@@ -193,6 +193,7 @@ public sealed class Schema
                 ? (e.TryGetProperty("group", out var gr) ? gr.GetString() : null)
                 : (e.TryGetProperty("page", out var pg) ? pg.GetString() : null),
             Tr = e.TryGetProperty("tr", out var tr) ? tr.GetString() : null,
+            ValueTr = e.TryGetProperty("valueTr", out var vtr) ? vtr.GetString() : null,
         };
     }
 }

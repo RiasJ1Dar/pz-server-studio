@@ -267,6 +267,8 @@ input[type=number] { -moz-appearance: textfield; }
 .opt .ctl input[type=password] { background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 6px 10px; min-height: 32px; }
 .opt .ctl textarea { min-height: 72px; resize: vertical; }
 .opt .ctl .hint { flex-basis: 100%; font-size: 13px; }
+.opt .linked { grid-column: 1; color: var(--warn); font-size: 13px; max-width: 72ch; }
+.opt .linked[hidden] { display: none; }
 .opt .desc { grid-column: 1; color: var(--muted); white-space: pre-line; font-size: 13px; max-width: 72ch; }
 .opt .foot { grid-column: 1 / span 2; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--faint); align-items: center; margin-top: 2px; }
 .opt .foot code { color: var(--muted); }

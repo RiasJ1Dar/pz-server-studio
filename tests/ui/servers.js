@@ -35,7 +35,8 @@ T.run(async () => {
   await open(); await part(1); input(0).value = 'copy'; press(App.t('srvCopyBtn'));
   await T.wait('copied', () => App.S.server === 'copy');
   await open(); input(1).value = 'named'; press(App.t('srvRenameBtn'));
-  await T.wait('renamed', () => App.S.server === 'named');
+  // Windows took 18 and 44 seconds to rename the folder of backups while a game and another test kept the computer busy.
+  await T.wait('renamed', () => App.S.server === 'named', () => App.S.server + ' ' + T.$('toast').textContent, 60);
   await open(); press(App.t('srvDeleteBtn', 'named'));
   await T.wait('deleted', () => App.S.server !== 'named' && !App.S.servers.includes('named'));
   T.check('the others are left', ['fresh', 'main', 'main2'].every(s => App.S.servers.includes(s)), App.S.servers.join());

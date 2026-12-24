@@ -80,6 +80,8 @@
     "generated": "заповнює гра",
     "descOwn": "опис програми",
     "noDesc": "Опису немає ні в грі, ні в програмі.",
+    "linkDiffers": "Числа, які діють на сервер, зараз інші, ніж у цьому виборі: {0}.",
+    "linkFix": "Підставити числа вибору",
     "changedOnly": "Лише змінені",
     "showAll": "Усі опції",
     "sandboxMissing": "Файлу SandboxVars.lua ще немає. Гра створює його під час першого запуску сервера.",
@@ -1097,6 +1099,215 @@
     "HideAdminsInPlayerList": "Не показувати адміністраторів у списку гравців.",
     "MaxPacketsPerSecond": "Скільки мережевих пакетів від одного гравця сервер обробляє за секунду.",
     "ShowCoordinates": "Показувати координати персонажа в правому нижньому куті."
+  },
+  "gameTexts": {
+    "Sandbox_AbundantLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 7.",
+    "Sandbox_AmmoLootNew_tooltip": "Окремі набої, коробки набоїв і магазини.",
+    "Sandbox_AnimalMilkIncModifier_tooltip": "Як швидко у тварин прибуває молоко. Відносно значення 4: 1 — у 30 разів швидше, 2 — у 5, 3 — у 2,5; 5 — 0,7 звичайної швидкості, 6 — 0,2.",
+    "Sandbox_AnimalPathChance": "Імовірність звіриних стежок",
+    "Sandbox_AnimalPathChance_tooltip": "Імовірність появи стежки тварин, на яких можна полювати.",
+    "Sandbox_AnimalTrackChance": "Імовірність звіриних слідів",
+    "Sandbox_AnimalTrackChance_tooltip": "Імовірність того, що тварини залишатимуть сліди.",
+    "Sandbox_AnimalWoolIncModifier_tooltip": "Як швидко в тварин відростає вовна. Відносно значення 4: 1 — у 30 разів швидше, 2 — у 5, 3 — у 2,5; 5 — 0,7 звичайної швидкості, 6 — 0,2.",
+    "Sandbox_CannedFoodLootNew_tooltip": "Консерви, сушена їжа й напої.",
+    "Sandbox_ClayLakeChance": "Імовірність глини — озера",
+    "Sandbox_ClayLakeChance_tooltip": "Імовірність перетворення ґрунту на глину. Застосовується до озер.",
+    "Sandbox_ClayRiverChance": "Імовірність глини — річки",
+    "Sandbox_ClayRiverChance_tooltip": "Імовірність перетворення ґрунту на глину. Застосовується до річок.",
+    "Sandbox_ClimateCycle": "Зміна погоди",
+    "Sandbox_ClimateCycle_option1": "Звичайна",
+    "Sandbox_ClimateCycle_option2": "Без погодних явищ",
+    "Sandbox_ClimateCycle_option3": "Безперервний дощ",
+    "Sandbox_ClimateCycle_option4": "Безперервна гроза",
+    "Sandbox_ClimateCycle_option5": "Безперервний сніг",
+    "Sandbox_ClimateCycle_tooltip": "Погода змінюється або залишається незмінною.",
+    "Sandbox_ClothingLootNew_tooltip": "Усі носимі предмети, що не є вмістилищами.",
+    "Sandbox_CommonLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 6.",
+    "Sandbox_DayLength_option28": "1 хвилина",
+    "Sandbox_DayLength_option29": "2 хвилини",
+    "Sandbox_DayLength_option30": "5 хвилин",
+    "Sandbox_DayLength_tooltip": "Скільки справжнього часу триває одна доба в грі.",
+    "Sandbox_DayNightCycle": "Зміна дня й ночі",
+    "Sandbox_DayNightCycle_option1": "Звичайна",
+    "Sandbox_DayNightCycle_option2": "Вічний день",
+    "Sandbox_DayNightCycle_option3": "Вічна ніч",
+    "Sandbox_DayNightCycle_tooltip": "Час доби змінюється природно або завжди триває день чи ніч.",
+    "Sandbox_ElecShut_option1": "Одразу",
+    "Sandbox_ElecShut_option2": "14–30 днів",
+    "Sandbox_ElecShut_option3": "Від 14 днів до 2 місяців",
+    "Sandbox_ElecShut_option4": "Від 14 днів до 6 місяців",
+    "Sandbox_ElecShut_option5": "Від 14 днів до 1 року",
+    "Sandbox_ElecShut_option6": "Від 14 днів до 5 років",
+    "Sandbox_ElecShut_option7": "2–6 місяців",
+    "Sandbox_ElecShut_option8": "6–12 місяців",
+    "Sandbox_ElecShut_option9": "Ніколи",
+    "Sandbox_ExtremeLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 3.",
+    "Sandbox_FenceDamageMultiplier": "Множник пошкодження парканів",
+    "Sandbox_FenceDamageMultiplier_tooltip": "Як швидко зомбі пошкоджують високі паркани.",
+    "Sandbox_FenceThumpersRequired": "Зомбі для пошкодження парканів",
+    "Sandbox_FenceThumpersRequired_tooltip": "Скільки зомбі потрібно, щоб пошкодити високий паркан.",
+    "Sandbox_FirearmUseDamageChance_option1": "Вимкнено",
+    "Sandbox_FirearmUseDamageChance_option2": "Лише зомбі",
+    "Sandbox_FirearmUseDamageChance_option3": "Усі типи цілей",
+    "Sandbox_FogCycle": "Поява туману",
+    "Sandbox_FogCycle_option1": "Звичайна",
+    "Sandbox_FogCycle_option2": "Без туману",
+    "Sandbox_FogCycle_option3": "Постійний туман",
+    "Sandbox_FogCycle_tooltip": "Туман з'являється природно, не з'являється взагалі або тримається постійно.",
+    "Sandbox_FoodLootNew_tooltip": "Будь-яка їжа, що може зіпсуватися або згнити.",
+    "Sandbox_GeneratorTileRange": "Дальність генератора в клітинках",
+    "Sandbox_GeneratorTileRange_tooltip": "На скільки клітинок навколо себе генератор дає електрику.",
+    "Sandbox_GeneratorVerticalPowerRange": "Дальність генератора по вертикалі",
+    "Sandbox_GeneratorVerticalPowerRange_tooltip": "Скільки поверхів над генератором і під ним він може забезпечувати електроенергією.",
+    "Sandbox_InsaneLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 2.",
+    "Sandbox_LiteratureLootNew_tooltip": "Інші матеріали для читання, зокрема книги, листівки й газети.",
+    "Sandbox_MechanicsLootNew_tooltip": "Автомобільні деталі та інструменти для їх установлення.",
+    "Sandbox_MedicalLootNew_tooltip": "Ліки, бинти й інструменти для першої допомоги.",
+    "Sandbox_NormalLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 5.",
+    "Sandbox_RareLootFactor_tooltip": "Діє лише на генератори: множник імовірності знайти генератор, коли для їх появи вибрано значення 4.",
+    "Sandbox_RecipeResourceLoot": "Джерела рецептів",
+    "Sandbox_RecipeResourceLoot_tooltip": "Предмети, з яких можна вивчити рецепти.",
+    "Sandbox_SkillBookLoot": "Книги навичок",
+    "Sandbox_SkillBookLoot_tooltip": "Книги, що прискорюють здобуття досвіду навичок.",
+    "Sandbox_StartYear_tooltip": "Рік, з якого починається світ: 1 — 1993, 2 — 1994 і так далі.",
+    "Sandbox_WeaponLootNew_tooltip": "Зброя, що не належить до інструментів в інших категоріях.",
+    "Sandbox_ZDoorOpeningPercentage": "Кількість випадково відчинених дверей",
+    "Sandbox_ZDoorOpeningPercentage_tooltip": "Скільки відсотків зомбі вміють відчиняти двері. Діє, лише коли для знання навігації зомбі вибрано значення 4 (випадково).",
+    "Sandbox_ZombieVoronoiNoise": "Шум Вороного",
+    "Sandbox_ZombieVoronoiNoise_tooltip": "Додає випадковість до розподілу зомбі.",
+    "Sandbox_ZombiesCountBeforeDelete_help": "Максимальна кількість зомбі, яких гра відстежує перед очищенням. Значення 0 вимикає очищення.\nНаполегливо рекомендовано стандартне значення 300. Збільшення значення або встановлення 0 може суттєво погіршити продуктивність.\nПерш ніж повідомляти про помилку, відтворіть проблему зі стандартним значенням цього параметра.",
+    "Sandbox_ZombiesCountBeforeDelete_tooltip": "Скільки зомбі може перебувати на певній території.",
+    "UI_ServerOption_BadWordListFile_tooltip": "Шлях до файла зі списком заборонених слів. Кожне слово має бути в окремому рядку.",
+    "UI_ServerOption_BadWordPolicy_tooltip": "Дія щодо відправника забороненого слова в чаті: 1 — заблокувати, 2 — від'єднати, 3 — записати порушення до бази даних, 4 — заборонити писати в чаті.",
+    "UI_ServerOption_BadWordReplacement_tooltip": "Символ або текст, яким буде замінено заборонене слово.",
+    "UI_ServerOption_GoodWordListFile_tooltip": "Шлях до файла зі списком дозволених слів, навіть якщо вони містять заборонене слово. Кожне слово має бути в окремому рядку.",
+    "UI_ServerOption_Seed_tooltip": "Початкове значення для генерації світу.\nЩоб змінити його, введіть нове значення й видаліть map_worldgen.bin із теки збереження."
+  },
+  "gameFixes": {
+    "UI_ServerOption_SpawnItems_tooltip": {
+      "was": "Список предметів наявний у гравця при появленні.\nРозділіть декілька типів елементів комами.\nex Base.Axe,Base.BigHikingBag",
+      "text": "Предмети, з якими з'являються нові гравці.\nКілька предметів розділяйте комами.\nПриклад: Base.Axe,Base.Bag_BigHikingBag"
+    },
+    "Sandbox_GeneratorSpawning_option1": {
+      "was": "Дуже рідко",
+      "text": "Немає (не рекомендовано)"
+    },
+    "Sandbox_GeneratorSpawning_option2": {
+      "was": "Рідко",
+      "text": "Надзвичайно рідко"
+    },
+    "Sandbox_GeneratorSpawning_option3": {
+      "was": "Нормально",
+      "text": "Дуже рідко"
+    },
+    "Sandbox_GeneratorSpawning_option4": {
+      "was": "Часто",
+      "text": "Рідко"
+    },
+    "Sandbox_GeneratorSpawning_option5": {
+      "was": "Дуже часто",
+      "text": "Нормально"
+    },
+    "Sandbox_GeneratorSpawning_option6": {
+      "was": "Часто",
+      "text": "Часто"
+    },
+    "Sandbox_GeneratorSpawning_option7": {
+      "was": "Дуже часто",
+      "text": "Дуже часто"
+    },
+    "Sandbox_CarSpawnRate_option1": {
+      "was": "Ніколи",
+      "text": "Немає"
+    },
+    "Sandbox_CarSpawnRate_option2": {
+      "was": "Мало",
+      "text": "Дуже мало"
+    },
+    "Sandbox_CarSpawnRate_option3": {
+      "was": "Нормально",
+      "text": "Мало"
+    },
+    "Sandbox_CarSpawnRate_option4": {
+      "was": "Велика",
+      "text": "Нормально"
+    },
+    "Sandbox_LockedCar_option1": {
+      "was": "Відкрити",
+      "text": "Ніколи"
+    },
+    "Sandbox_LockedCar_option3": {
+      "was": "Іноді",
+      "text": "Рідко"
+    },
+    "Sandbox_LockedCar_option4": {
+      "was": "Буває",
+      "text": "Іноді"
+    },
+    "Sandbox_LockedHouseFrequency_option2": {
+      "was": "Деколи",
+      "text": "Дуже рідко"
+    },
+    "Sandbox_AnnotatedMapChance_option2": {
+      "was": "Деколи",
+      "text": "Дуже рідко"
+    },
+    "Sandbox_SurvivorHouseChance_option2": {
+      "was": "Деколи",
+      "text": "Дуже рідко"
+    },
+    "Sandbox_BasementSpawnFrequency_option2": {
+      "was": "Нечасто",
+      "text": "Дуже рідко"
+    },
+    "Sandbox_BasementSpawnFrequency_option3": {
+      "was": "Інколи",
+      "text": "Рідко"
+    },
+    "Sandbox_ZCrawlUnderVehicle_option1": {
+      "was": "Ніколи",
+      "text": "Лише повзуни"
+    },
+    "Sandbox_LockedCar": {
+      "was": "ЗАМКНЕНІ ЗОМБІ:",
+      "text": "Замкнені автомобілі"
+    },
+    "Sandbox_WorldItemRemovalList": {
+      "was": "СПИСОК ВИДАЛЕННЯ ПРИДМЕТІВ З СВІТУ",
+      "text": "Список видалення предметів зі світу"
+    },
+    "Sandbox_RearVulnerability": {
+      "was": "ЗАГРОЗА З СПИНИ:",
+      "text": "Загроза зі спини"
+    },
+    "Sandbox_RecentlySurvivorVehicles": {
+      "was": "АВТОМОБІЛІ ВИЖИВШИХ",
+      "text": "Автомобілі вцілілих"
+    },
+    "Sandbox_ZombieCount_tooltip": {
+      "was": "Ця опція змінює «Населення в мультиплеєрі».",
+      "text": "Скільки зомбі у світі. Цей вибір підставляє число в «Множник популяції» нижче, і кількість зомбі визначає саме воно."
+    },
+    "Sandbox_ZombieRespawn_tooltip": {
+      "was": "Територія не повинна відвідуватися протягом обраного часу, щоб зомбі з'явилися.",
+      "text": "Як часто у світі з'являються нові зомбі."
+    },
+    "Sandbox_PopulationMultiplier_help": {
+      "was": "Теж саме, що «Кількість зомбі».\n4.0 = Божевільне, 3.0 = Дуже Високе, 2.0 = Високе, 1.0 = Нормальне, 0.35 = Низьке, 0.0 = Відсутній.",
+      "text": "Те саме, що «Кількість зомбі», але довільним числом.\nБожевільне — 2,5, дуже багато — 1,6, висока — 1,2, нормально — 0,65, низька — 0,15, відсутні — 0."
+    },
+    "UI_ServerOption_MapRemotePlayerVisibility_tooltip": {
+      "was": "Керує відображенням віддалених гравців на карті в грі.\n1=Hidden 2=Friends 3=Everyone",
+      "text": "Кого з інших гравців видно на карті в грі.\n1 — нікого, 2 — друзів, 3 — друзів і гравців поруч, 4 — усіх."
+    }
+  },
+  "notes": {
+    "WaterShut": "На сервер не діє: він читає лише кількість днів (WaterShutModifier). Цей проміжок гра бере тільки тоді, коли створює одиночну гру.",
+    "ElecShut": "На сервер не діє: він читає лише кількість днів (ElecShutModifier). Цей проміжок гра бере тільки тоді, коли створює одиночну гру.",
+    "WaterShutModifier": "Тут — число днів. −1: води немає від початку. 2147483647: не вимкнеться ніколи.",
+    "ElecShutModifier": "Тут — число днів. −1: електрики немає від початку. 2147483647: не вимкнеться ніколи.",
+    "ZombieRespawn": "Цей вибір підставляє числа в години й множник появи нижче, на сервер діють саме вони.",
+    "ZombieMigrate": "Цей вибір підставляє години міграції нижче, на сервер діють саме вони."
   },
   "caps": {
     "LoginOnServer": [
