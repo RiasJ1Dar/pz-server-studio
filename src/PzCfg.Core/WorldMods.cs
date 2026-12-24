@@ -186,7 +186,8 @@ public static class WorldMods
         var maps = MapsOf(dir);
         var editorLua = lua is not null || HasEditorLua(dir);
         var built = File.Exists(info) && (editorLua || maps.Count > 0);
-        var ours = File.Exists(proj) || editorLua;
+        // A copy on the server has no project file, and a mod of moved houses or a bare map has no Lua either.
+        var ours = File.Exists(proj) || editorLua || File.Exists(Path.Combine(V42(dir), WorldReset.FileName));
         if (!ours) return null;
         var id = Path.GetFileName(Path.GetFullPath(dir).TrimEnd('\\', '/'));
         string name = id;

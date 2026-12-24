@@ -141,6 +141,11 @@ public sealed partial class Bridge
         return mods.Select(id => all.FirstOrDefault(m => m.Id == id) is { } m ? WorldReset.Read(m.Root, id) : null).OfType<ResetPlan>().ToList();
     }
 
+    /// <summary>The maps of this mod that the server does not read (not in Map=): its world cannot take them yet.</summary>
+    private List<string> MapsNotRead(ServerConfig cfg, ResetPlan p) => p.MapId is null ? []
+        : (_ws.AllMods().FirstOrDefault(m => m.Id == p.ModId)?.MapFolders ?? [])
+            .Except(ServerMods.ParseList(cfg.Ini.Get("Map"), false), StringComparer.OrdinalIgnoreCase).ToList();
+
     private static JsonObject ResetNode(ResetResult r, IEnumerable<ResetPlan> plans) => new()
     {
         ["mods"] = new JsonArray(r.Mods.Select(x => (JsonNode)x).ToArray()),
@@ -179,7 +184,11 @@ public sealed partial class Bridge
     private void RememberFree(ServerConfig cfg)
     {
         if (!ServerWorld.Exists(cfg) || ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0) return;
-        try { WorldReset.RememberFree(ServerWorld.SaveDir(cfg), ResetPlans(ServerMods.ParseList(_ws.Open(cfg.Name).Ini.Get("Mods")))); }
+        try
+        {
+            var now = _ws.Open(cfg.Name);
+            WorldReset.RememberFree(ServerWorld.SaveDir(cfg), ResetPlans(ServerMods.ParseList(now.Ini.Get("Mods"))).Where(p => MapsNotRead(now, p).Count == 0).ToList());
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }  // only a memory: the page offers more than needed
     }
 
@@ -193,6 +202,9 @@ public sealed partial class Bridge
         var save = ServerWorld.SaveDir(cfg);
         var pending = WorldReset.Pending(save, ResetPlans(ServerMods.ParseList(cfg.Ini.Get("Mods")))).Where(x => !x.OnlyNewWorld).ToList();
         if (pending.Count == 0) return new JsonObject { ["ok"] = true, ["nothing"] = true };
+        // The places would be made again without the map, and the world would remember that it has it.
+        if (pending.SelectMany(x => MapsNotRead(cfg, x)).Distinct().ToList() is { Count: > 0 } unread)
+            throw new InvalidOperationException(Texts.Error(new ValueError("world.mapNotRead", [string.Join("; ", unread)])));
         WorldBackup backup;
         try { backup = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); }  // also refuses while the server runs
         catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }

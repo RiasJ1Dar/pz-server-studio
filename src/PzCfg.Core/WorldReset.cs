@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -23,6 +24,11 @@ public sealed record ResetPlan(string ModId, string File, string Sha256, IReadOn
     /// <summary>The map and the zones ("map", "zones"): their id and since when (Unix seconds) the game has these very ones. A mod
     /// copied here by hand does not say it: then since it was built, so that a world made later keeps what players did on the map.</summary>
     public IReadOnlyDictionary<string, (string Id, long Since)> Ids { get; init; } = new Dictionary<string, (string, long)>();
+    /// <summary>A print of what the project puts on each chunk (editor 0.7.1+): a world that has the note of an earlier build needs only
+    /// the chunks whose print is another one. Empty for an older plan.</summary>
+    public IReadOnlyDictionary<(int X, int Y), string> Marks { get; init; } = new Dictionary<(int, int), string>();
+    /// <summary>The hash this plan would have without <see cref="Marks"/>: what a world brought up to date before editor 0.7.1 remembers.</summary>
+    public string? Sha256WithoutMarks { get; init; }
     public string? MapId => Ids.TryGetValue("map", out var m) ? m.Id : null;
     /// <summary>A world of its own, or a town in place of the game's: an old world cannot take it, only a new one.</summary>
     public bool OnlyNewWorld => NewWorld.Any(w => w != "zones");
@@ -46,6 +52,9 @@ public static class WorldReset
     public const string FileName = "worlded-reset.json";
     /// <summary>In the save folder: the plans applied to this world, {"mods": {id: sha256}}.</summary>
     public const string MarkerName = "pzss-worlded-reset.json";
+    /// <summary>In the save folder, shared with the world editor (0.7.1+): what of each mod is in this world,
+    /// {id: {"map", "zones", "marks": {"wx,wy": print}}}.</summary>
+    public const string NoteName = "worlded.json";
     public const string BasementsFile = "map_basements.bin";
     private static readonly byte[] Magic = "BSMT"u8.ToArray();
 
@@ -69,6 +78,7 @@ public static class WorldReset
             var plan = new ResetPlan(modId, f, PlanHash(bytes), basements, chunks, edits)
             {
                 Cells = Pairs(j["cells"]), Inside = Pairs(j["inside"]),
+                Marks = Prints(j["marks"]), Sha256WithoutMarks = j["marks"] is null ? null : PlanHash(bytes, withoutMarks: true),
                 NewWorld = (j["new_world"] as JsonArray ?? []).Select(w => w!.GetValue<string>()).ToList(),
                 Ids = (j["ids"] as JsonObject ?? []).Select(kv => (kv.Key, Id: kv.Value?.GetValue<string>())).Where(x => !string.IsNullOrEmpty(x.Id))
                     .ToDictionary(x => x.Key, x => (x.Id!, Since(j, x.Key, x.Id!) ?? Built(f))),
@@ -84,6 +94,15 @@ public static class WorldReset
     private static List<(int X, int Y)> Pairs(JsonNode? a) => (a as JsonArray ?? []).OfType<JsonArray>().Where(c => c.Count == 2)
         .Select(c => (c[0]!.GetValue<int>(), c[1]!.GetValue<int>())).ToList();
 
+    private static Dictionary<(int X, int Y), string> Prints(JsonNode? marks)
+    {
+        var res = new Dictionary<(int, int), string>();
+        foreach (var (k, v) in marks as JsonObject ?? [])
+            if (k.Split(',') is [var x, var y] && int.TryParse(x, CultureInfo.InvariantCulture, out var wx) && int.TryParse(y, CultureInfo.InvariantCulture, out var wy))
+                res[(wx, wy)] = v?.GetValue<string>() ?? "";
+        return res;
+    }
+
     private static long? Since(JsonObject plan, string what, string id) =>
         plan["seen"]?[what] is JsonObject s && s["id"]?.GetValue<string>() == id ? s["at"]?.GetValue<long>() : null;
 
@@ -91,12 +110,13 @@ public static class WorldReset
 
     /// <summary>The plan file's SHA-256 without "seen", which only says since when the game has the map: the same plan with another date is the same plan.
     /// Without "seen" it is the hash of the file as it is (what the markers of older versions hold), unless <paramref name="asJson"/>:
-    /// then only the contents count, for comparing the editor's file with its copy, which has got "seen" here.</summary>
-    public static string PlanHash(byte[] bytes, bool asJson = false)
+    /// then only the contents count, for comparing the editor's file with its copy, which has got "seen" here.
+    /// <paramref name="withoutMarks"/>: see <see cref="ResetPlan.Sha256WithoutMarks"/>.</summary>
+    public static string PlanHash(byte[] bytes, bool asJson = false, bool withoutMarks = false)
     {
         try
         {
-            if (JsonNode.Parse(bytes) is JsonObject j && (j.Remove("seen") || asJson)) bytes = Encoding.UTF8.GetBytes(j.ToJsonString());
+            if (JsonNode.Parse(bytes) is JsonObject j && (j.Remove("seen") | (withoutMarks && j.Remove("marks")) || asJson)) bytes = Encoding.UTF8.GetBytes(j.ToJsonString());
         }
         catch (JsonException) { }
         return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -254,6 +274,65 @@ public static class WorldReset
         var m = new JsonObject { ["mods"] = Node(done) };
         if (maps.Count > 0) m["maps"] = Node(maps);
         File.WriteAllText(Path.Combine(save, MarkerName), m.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        WriteNote(save, plans);
+    }
+
+    /// <summary>What <see cref="NoteName"/> says about a mod.</summary>
+    private sealed record Noted(string? Map, IReadOnlyDictionary<(int X, int Y), string> Marks)
+    {
+        /// <summary>The chunks whose contents differ from the plan's, also those where the project has nothing any more.</summary>
+        public List<(int X, int Y)> Changed(ResetPlan p)
+        {
+            var now = p.Marks.Count > 0 ? p.Marks : p.Chunks.Concat(p.Inside).Distinct().ToDictionary(c => c, _ => "");  // an older plan only names them
+            return Marks.Keys.Union(now.Keys).Where(c => Marks.GetValueOrDefault(c) != now.GetValueOrDefault(c)).Order().ToList();
+        }
+
+        public bool Same(ResetPlan p) => (Map ?? "") == (p.MapId ?? "") && Changed(p).Count == 0;
+    }
+
+    private static JsonObject NoteFile(string save)
+    {
+        try
+        {
+            var f = Path.Combine(save, NoteName);
+            if (File.Exists(f) && JsonNode.Parse(File.ReadAllText(f)) is JsonObject j) return j;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return [];
+    }
+
+    private static Dictionary<string, Noted> Notes(string save)
+    {
+        var res = new Dictionary<string, Noted>();
+        foreach (var (id, node) in NoteFile(save))
+            try
+            {
+                if (node is JsonObject n && n["marks"] is JsonObject marks) res[id] = new Noted(n["map"]?.GetValue<string>(), Prints(marks));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or FormatException) { }  // not a note this app knows
+        return res;
+    }
+
+    /// <summary>A plan without prints leaves no note: the next build, with them, would look all new.</summary>
+    private static void WriteNote(string save, IEnumerable<ResetPlan> plans)
+    {
+        var note = NoteFile(save);
+        var changed = false;
+        foreach (var p in plans)
+        {
+            if (p.Marks.Count == 0) { changed |= note.Remove(p.ModId); continue; }
+            string Id(string what) => p.Ids.TryGetValue(what, out var i) ? i.Id : "";
+            note[p.ModId] = new JsonObject
+            {
+                ["map"] = Id("map"), ["zones"] = Id("zones"),
+                ["marks"] = new JsonObject(p.Marks.Select(m => KeyValuePair.Create(string.Create(CultureInfo.InvariantCulture, $"{m.Key.X},{m.Key.Y}"), (JsonNode?)m.Value))),
+            };
+            changed = true;
+        }
+        if (!changed) return;
+        var f = Path.Combine(save, NoteName);
+        File.WriteAllText(f + ".pzss-new", note.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(f + ".pzss-new", f, overwrite: true);
     }
 
     /// <summary>
@@ -263,7 +342,7 @@ public static class WorldReset
     private static long Made(string save)
     {
         var at = File.GetLastWriteTimeUtc(Path.Combine(save, BasementsFile));
-        if (File.Exists(Path.Combine(save, MarkerName)) && Directory.GetCreationTimeUtc(save) is var born && born < at) at = born;
+        if ((File.Exists(Path.Combine(save, MarkerName)) || File.Exists(Path.Combine(save, NoteName))) && Directory.GetCreationTimeUtc(save) is var born && born < at) at = born;
         return new DateTimeOffset(at).ToUnixTimeSeconds();
     }
 
@@ -283,24 +362,44 @@ public static class WorldReset
         };
     }
 
+    /// <summary>The same, with what the world's note says is in it already: then only the chunks changed since are left.</summary>
+    private static ResetPlan Later(ResetPlan p, long made, Dictionary<string, string> maps, Noted? noted)
+    {
+        var q = Later(p, made, noted is null ? maps.GetValueOrDefault(p.ModId) : noted.Map);
+        if (noted is null) return q;
+        var whole = q.Cells.ToHashSet();
+        return q with { Chunks = noted.Changed(p).Where(c => !whole.Contains((c.X >> 5, c.Y >> 5))).ToList() };
+    }
+
     /// <summary>What this world cannot take from the mods, by mod: only a new world shows it ("alone", "town", "zones"). Empty without a world.</summary>
     public static Dictionary<string, IReadOnlyList<string>> NeedNewWorld(string save, IEnumerable<ResetPlan> plans)
     {
         if (!File.Exists(Path.Combine(save, BasementsFile))) return [];
         var made = Made(save);
         var maps = Marker(save, "maps");
-        return plans.Select(p => Later(p, made, maps.GetValueOrDefault(p.ModId))).Where(p => p.NewWorld.Count > 0).ToDictionary(p => p.ModId, p => p.NewWorld);
+        var notes = Notes(save);
+        return plans.Select(p => Later(p, made, maps, notes.GetValueOrDefault(p.ModId))).Where(p => p.NewWorld.Count > 0).ToDictionary(p => p.ModId, p => p.NewWorld);
     }
 
     /// <summary>
     /// Right after mods were put on a stopped server: where nobody has been, their changes simply appear, so such a plan is
     /// done. Without this the places players see later (already with the mod) would be offered for rebuilding.
     /// </summary>
-    public static void RememberFree(string save, IEnumerable<ResetPlan> plans)
+    public static void RememberFree(string save, IReadOnlyCollection<ResetPlan> plans)
     {
+        if (!File.Exists(Path.Combine(save, BasementsFile))) return;
+        // The same plan as before, now with prints: note them, so that the next build asks only for what it changes.
+        Dictionary<string, string> done = Marker(save);
+        var notes = Notes(save);
+        var same = plans.Where(p => p.Marks.Count > 0 && !notes.ContainsKey(p.ModId) && Applied(p, done, null)).ToList();
+        if (same.Count > 0) Remember(save, same);
         var free = Pending(save, plans).Where(p => !p.OnlyNewWorld && Apply(save, [p], dryRun: true) is { Added.Count: 0, Refused.Count: 0, Chunks.Count: 0 }).ToList();
         if (free.Count > 0) Remember(save, free);
     }
+
+    /// <summary>This very plan was brought into the world, and nothing else since (the editor can do it too, and leaves only its note).</summary>
+    private static bool Applied(ResetPlan p, Dictionary<string, string> done, Noted? noted) =>
+        done.TryGetValue(p.ModId, out var sha) && (noted is null ? sha == p.Sha256 || sha == p.Sha256WithoutMarks : sha == p.Sha256 && noted.Same(p));
 
     /// <summary>
     /// The plans this world still lacks. Not one applied here before (same file, by SHA-256), nor one the world was made
@@ -318,10 +417,12 @@ public static class WorldReset
         var binTime = File.GetLastWriteTimeUtc(bin);
         var made = Made(save);
         var maps = Marker(save, "maps");
-        return plans.Where(p => !(done.TryGetValue(p.ModId, out var sha) && sha == p.Sha256))
-            .Select(p => Later(p, made, maps.GetValueOrDefault(p.ModId)))
+        var notes = Notes(save);
+        return plans.Where(p => !Applied(p, done, notes.GetValueOrDefault(p.ModId)))
+            .Select(p => Later(p, made, maps, notes.GetValueOrDefault(p.ModId)))
             .Where(p => p.Cells.Count > 0 || p.OnlyNewWorld  // made before this map, whenever the mod was built
-                || !(binTime > File.GetLastWriteTimeUtc(p.File) && p.Basements.All(b => have.Contains((b.Name, b.X, b.Y, b.Z))))).ToList();
+                || !((notes.ContainsKey(p.ModId) ? p.Chunks.Count == 0 : binTime > File.GetLastWriteTimeUtc(p.File))
+                    && p.Basements.All(b => have.Contains((b.Name, b.X, b.Y, b.Z))))).ToList();
     }
 
     /// <summary>The save's chunk files the plans would delete (map\wx\wy.bin that exist: their chunks and those of their cells), as relative paths.</summary>

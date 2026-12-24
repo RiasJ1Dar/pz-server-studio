@@ -206,6 +206,71 @@ public sealed class WorldResetTests : IDisposable
         Assert.Single(WorldReset.Pending(been, [plan]));  // somebody was there before the mod: still to do
     }
 
+    // ---- prints of the chunks (editor 0.7.1) and the note shared with the editor, worlded.json in the world ----
+
+    private const string Town = """{"api": 1, "basements": [], "edits": [], "chunks": [[5, 5], [6, 5]], "cells": [[2, 3]], "inside": [[70, 100]], "ids": {"map": "aaa", "zones": ""}, "seen": {}}""";
+    private static string Marked(string marks) => Town.Replace(""", "ids":""", $$""", "marks": {{{marks}}}, "ids":""");
+    private const string Marks = """ "5,5": "a", "6,5": "b", "70,100": "c" """;
+
+    private ResetPlan TownPlan(string json) => WorldReset.Read(Mod("town", json), "town")!;
+    private static string Note(string save) => Path.Combine(save, WorldReset.NoteName);
+
+    [Fact]
+    public void AfterTheFirstTimeOnlyChangedPlacesAreMadeAgain()
+    {
+        var save = Save("s", 500, (5, 5), (6, 5), (7, 5), (70, 100), (65, 97));
+        var first = TownPlan(Marked(Marks));
+        WorldReset.Apply(save, WorldReset.Pending(save, [first]), dryRun: false);
+        Assert.Empty(WorldReset.Pending(save, [first]));
+        // the note is the editor's: {id: {map, zones, marks}}
+        var n = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Note(save)))!["town"]!;
+        Assert.Equal(("aaa", "", "c", 3), ((string?)n["map"], (string?)n["zones"], (string?)n["marks"]!["70,100"], n["marks"]!.AsObject().Count));
+
+        // 5,5 stays, 6,5 is another, 70,100 is not in the project any more, 7,5 is new
+        var next = Assert.Single(WorldReset.Pending(save, [TownPlan(Marked(""" "5,5": "a", "6,5": "B", "7,5": "d" """))]));
+        Assert.Equal([(6, 5), (7, 5), (70, 100)], next.Chunks);
+        Assert.Empty(next.Cells);
+        // another map: its cells are whole again, what changed outside them is asked for
+        var other = Assert.Single(WorldReset.Pending(save, [TownPlan(Marked(""" "5,5": "a", "6,5": "b", "70,100": "z" """).Replace("aaa", "bbb"))]));
+        Assert.Equal([(2, 3)], other.Cells);
+        Assert.Empty(other.Chunks);
+    }
+
+    [Fact]
+    public void AModSavedAgainWithPrintsIsNotAnotherPlan()
+    {
+        var save = Save("s", 500, (5, 5), (6, 5), (70, 100));
+        WorldReset.Apply(save, WorldReset.Pending(save, [TownPlan(Town)]), dryRun: false);
+        Assert.False(File.Exists(Note(save)));
+        foreach (var (x, y) in new[] { (5, 5), (6, 5) }) File.WriteAllBytes(Path.Combine(save, Bin(x, y)), [1]);  // players built there since
+        var same = TownPlan(Marked(Marks));
+        Assert.Empty(WorldReset.Pending(save, [same]));
+        // Its prints are noted when it goes onto the server: the build after it asks only for what it changes
+        WorldReset.RememberFree(save, [same]);
+        Assert.Equal([(6, 5)], Assert.Single(WorldReset.Pending(save, [TownPlan(Marked(Marks.Replace("\"b\"", "\"B\"")))])).Chunks);
+        // a really different plan is still offered to a world without the note
+        File.Delete(Note(save));
+        Assert.Single(WorldReset.Pending(save, [TownPlan(Marked(Marks).Replace("[6, 5]", "[8, 5]"))]));
+    }
+
+    [Fact]
+    public void WhatTheEditorBroughtIntoTheWorldIsNotOfferedAgain()
+    {
+        var save = Save("s", 500, (5, 5), (6, 5), (70, 100), (65, 97));
+        var plan = TownPlan(Marked(Marks));
+        File.WriteAllText(Note(save), $$"""{"Other": {"map": "", "marks": {"1,1": "x"} }, "town": {"map": "aaa", "zones": "", "marks": {{{Marks}}} } }""");
+        Assert.Empty(WorldReset.Pending(save, [plan]));
+        var next = TownPlan(Marked(Marks.Replace("\"a\"", "\"A\"")));
+        var todo = WorldReset.Pending(save, [next]);
+        Assert.Equal([Bin(5, 5)], WorldReset.Apply(save, todo, dryRun: false).Chunks);
+        Assert.Contains("Other", File.ReadAllText(Note(save)));  // other mods' notes stay
+        // back to the first build: applied here once, but the world has the later one now
+        Assert.Equal([(5, 5)], Assert.Single(WorldReset.Pending(save, [TownPlan(Marked(Marks))])).Chunks);
+        // an unreadable note is no note
+        File.WriteAllText(Note(save), "[broken");
+        Assert.Empty(WorldReset.Pending(save, [next]));
+    }
+
     [Fact]
     public void SinceWhenTheGameHasTheMapIsKeptWhileTheMapIsTheSame()
     {

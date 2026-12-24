@@ -173,6 +173,23 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void AModOfMapFilesAloneIsStillAWorldModOnTheServer()
+    {
+        Write(@"work\mods\Moved\worlded-project.json", """{"mod_id":"Moved","placements":[]}""");
+        Write(@"work\mods\Moved\42\mod.info", "name=Moved\nid=Moved\n");
+        Write(@"work\mods\Moved\42\worlded-reset.json", """{"api": 1, "basements": [], "edits": [], "chunks": [[1, 1]]}""");
+        Write(@"work\mods\Moved\42\media\maps\Moved\map.info", "title=Moved\n");
+        Write(@"work\mods\Moved\common\media\maps\Moved\worlded.txt", "The map is in 42/media/maps/Moved.\n");  // editor 0.7.1: without it a single player's game misses the map
+        var src = Path.Combine(root, @"work\mods\Moved");
+        var dir = WorldMods.Install(src, Path.Combine(root, @"profile\mods"), Path.Combine(root, @"profile\pzcfg-backups\_mods")).Dir;
+        Assert.Equal(["Moved"], WorldMods.Read(dir)!.Maps);
+        Assert.True(File.Exists(Path.Combine(dir, @"common\media\maps\Moved\worlded.txt")));
+        Assert.True(WorldMods.Same(src, dir));
+        File.Delete(Path.Combine(dir, @"common\media\maps\Moved\worlded.txt"));
+        Assert.False(WorldMods.Same(src, dir));  // a copy from before 0.7.1 is an older one
+    }
+
+    [Fact]
     public void InstallCopiesWithoutTheProjectAndKeepsTheOldCopy()
     {
         var src = BuiltMod(@"work\mods", "Nora", lift: true);
