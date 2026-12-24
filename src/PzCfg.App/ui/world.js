@@ -160,10 +160,13 @@ window.WorldView = (() => {
     await load(true);
   }
 
+  const onlyNew = why => why !== 'zones';
+
   // The world was made before these mods: put their basements and house changes into it (server stopped, copy first).
   async function resetWorld() {
     const r = W.state.reset;
     let text = t('worldResetConfirm', r.mods.join(', '), A.S.server, r.added.length, r.chunks);
+    if (r.wholeMap) text += '\n\n' + t('worldResetWholeMap');
     if (r.refused.length) text += '\n\n' + t('worldResetRefused', r.refused.join('; '));
     if (!window.confirm(text)) return;
     const res = await busy(() => call('worldResetApply', { server: A.S.server }));
@@ -206,6 +209,10 @@ window.WorldView = (() => {
       else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldNewer'), onclick: () => install(m) }, el('span', { text: t('worldUpdate') })));
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
       if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
+      // What the server's world cannot take from this mod: all of it (a world of its own, a town in place of the game's), or only its zones
+      const lacks = m.inMods ? m.newWorld ?? [] : [];
+      if (lacks.length) chip.append(' ', el('span', { class: lacks.some(onlyNew) ? 'warn-text' : 'hint', 'data-lacks': lacks.join(' '),
+        title: lacks.map(w => t('worldLacks_' + w)).join('\n'), text: lacks.some(onlyNew) ? '⚠ ' + t('worldLacksAll') : t('worldLacksZones') }));
       if (m.spawns.length && m.spawnHere) chip.append(' ', el('span', { class: 'ok-text', title: t('worldSpawnHereTitle', spawnText(m)), text: t('worldSpawnHere') }));
       if (m.spawns.some(p => p.guess) && m.inMods) chip.append(' ', el('span', { class: 'warn-text', title: t('worldSpawnGuess'), text: '⚠ ' + t('worldSpawnOld') }));
       else if (m.spawnMissing && m.inMods) chip.append(' ', el('span', { class: 'warn-text', title: t('worldSpawnMissing', m.spawnMissing), text: '⚠ ' + t('worldSpawnOld') }));
@@ -214,6 +221,8 @@ window.WorldView = (() => {
     }
     if (s.mods.some(m => m.lift && m.inMods) && !s.liftMod.inMods)
       box.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldLiftMissing'), onclick: addLift }, icon('puzzle'), el('span', { text: t('worldLiftAdd') })));
+    if (s.world && s.mods.some(m => m.inMods && (m.newWorld ?? []).some(onlyNew))) box.append(el('button', { class: 'btn warn sm', type: 'button', disabled: W.busy,
+      title: t('worldLacksTitle'), 'data-act': 'new-world', onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') + '…' })));
     if (s.reset) box.append(el('button', { class: 'btn warn sm', type: 'button', disabled: W.busy,
       title: t('worldResetTitle', s.reset.mods.join(', '), s.reset.added.length, s.reset.chunks), onclick: resetWorld }, icon('refresh'), el('span', { text: t('worldResetBtn') })));
     box.append(el('span', { class: 'grow' }));

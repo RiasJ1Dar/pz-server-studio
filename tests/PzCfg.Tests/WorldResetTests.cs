@@ -101,6 +101,141 @@ public sealed class WorldResetTests : IDisposable
         Assert.Single(WorldReset.Pending(save, [changed]));
     }
 
+    private const string MapPlan = """
+        {"api": 1, "basements": [], "edits": [], "chunks": [[5, 5]], "cells": [[2, 3], [-1, 0]], "new_world": ["zones"], "inside": [[70, 100]],
+         "ids": {"map": "aaa", "zones": "zzz"}, "seen": {"map": {"id": "aaa", "at": 1000}, "zones": {"id": "zzz", "at": 3000}}}
+        """;
+
+    private string Save(string name, long made, params (int X, int Y)[] chunks)
+    {
+        var save = Path.Combine(_root, name);
+        Directory.CreateDirectory(save);
+        foreach (var (x, y) in chunks)
+        {
+            Directory.CreateDirectory(Path.Combine(save, "map", x.ToString()));
+            File.WriteAllBytes(Path.Combine(save, "map", x.ToString(), y + ".bin"), [1]);
+        }
+        var bin = Path.Combine(save, WorldReset.BasementsFile);
+        File.WriteAllBytes(bin, WorldReset.WriteBasements(Sample()));
+        File.SetLastWriteTimeUtc(bin, DateTimeOffset.FromUnixTimeSeconds(made).UtcDateTime);
+        return save;
+    }
+
+    private static string Bin(int x, int y) => Path.Combine("map", x.ToString(), y + ".bin");
+
+    [Fact]
+    public void AWorldOlderThanTheNewMapForgetsItsCellsAndAYoungerOneOnlyTheChanges()
+    {
+        var plan = WorldReset.Read(Mod("city", MapPlan), "city")!;
+        Assert.Equal([(2, 3), (-1, 0)], plan.Cells);
+        Assert.False(plan.OnlyNewWorld);
+        // cell 2,3 is chunks 64..95, 96..127; cell -1,0 is chunks -32..-1, 0..31
+        (int, int)[] seen = [(5, 5), (64, 96), (95, 127), (96, 100), (64, 95), (-32, 0), (-1, 31), (-33, 0), (70, 100)];
+        var old = Save("old", 500, seen);
+        var pending = WorldReset.Pending(old, [plan]);
+        Assert.Equal([Bin(-32, 0), Bin(-1, 31), Bin(5, 5), Bin(64, 96), Bin(70, 100), Bin(95, 127)], WorldReset.Apply(old, pending, dryRun: true).Chunks);
+        Assert.Equal(["zones"], WorldReset.NeedNewWorld(old, [plan])["city"]);
+
+        // made with the map, before the last build and the zones: only what changed; the players' houses elsewhere on the map stay
+        var mid = Save("mid", 2000, seen);
+        pending = WorldReset.Pending(mid, [plan]);
+        Assert.Equal([Bin(5, 5), Bin(70, 100)], WorldReset.Apply(mid, pending, dryRun: true).Chunks);
+        Assert.Equal(["zones"], WorldReset.NeedNewWorld(mid, [plan])["city"]);
+        Assert.Empty(WorldReset.NeedNewWorld(Save("young", 4000), [plan]));
+
+        // once the old world took the map, another build of the same map asks only for its changes
+        WorldReset.Apply(old, WorldReset.Pending(old, [plan]), dryRun: false);
+        Assert.Equal(500, new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(old, WorldReset.BasementsFile))).ToUnixTimeSeconds());
+        Assert.Empty(WorldReset.Pending(old, [plan]));
+        Assert.Equal(["zones"], WorldReset.NeedNewWorld(old, [plan])["city"]);
+        var next = WorldReset.Read(Mod("city", MapPlan.Replace("[[70, 100]]", "[[71, 100]]")), "city")!;
+        var again = Assert.Single(WorldReset.Pending(old, [next]));
+        Assert.Empty(again.Cells);
+        Assert.Equal([(5, 5), (71, 100)], again.Chunks);
+        // a new map (another id) is all to be taken again
+        var other = WorldReset.Read(Mod("city", MapPlan.Replace("aaa", "bbb")), "city")!;
+        Assert.Equal(2, Assert.Single(WorldReset.Pending(old, [other])).Cells.Count);
+    }
+
+    [Theory]
+    [InlineData("alone")]
+    [InlineData("town")]
+    public void AWorldOfItsOwnOrATownInPlaceOfTheGamesNeedsANewWorld(string why)
+    {
+        var plan = WorldReset.Read(Mod("own", MapPlan.Replace("[\"zones\"]", $"[\"{why}\", \"zones\"]")), "own")!;
+        var old = Save("old", 500);
+        Assert.True(Assert.Single(WorldReset.Pending(old, [plan])).OnlyNewWorld);
+        Assert.Equal([why, "zones"], WorldReset.NeedNewWorld(old, [plan])["own"]);
+        WorldReset.RememberFree(old, [plan]);  // nobody was there, but the map will not appear by itself
+        Assert.Single(WorldReset.Pending(old, [plan]));
+        Assert.Equal(["zones"], WorldReset.NeedNewWorld(Save("mid", 2000), [plan])["own"]);
+        Assert.Empty(WorldReset.NeedNewWorld(Path.Combine(_root, "noworld"), [plan]));
+    }
+
+    [Fact]
+    public void AWorldMadeWithAMapCopiedByHandKeepsThePlayersPlaces()
+    {
+        var mod = Mod("city", MapPlan.Replace(", \"zones\": {\"id\": \"zzz\", \"at\": 3000}", "").Replace("\"seen\": {\"map\": {\"id\": \"aaa\", \"at\": 1000}}", "\"x\": 1"));
+        File.SetLastWriteTimeUtc(Path.Combine(mod, "42", WorldReset.FileName), DateTimeOffset.FromUnixTimeSeconds(1500).UtcDateTime);
+        var plan = WorldReset.Read(mod, "city")!;
+        Assert.Empty(WorldReset.Pending(Save("with", 2000, (64, 96), (5, 5)), [plan]));
+        Assert.Equal([Bin(5, 5), Bin(64, 96)], WorldReset.ChunkFiles(Save("before", 1000, (64, 96), (5, 5)), WorldReset.Pending(Save("before", 1000), [plan])));
+    }
+
+    [Fact]
+    public void AWorldCutShortIsAReadableError()
+    {
+        var bytes = WorldReset.WriteBasements(Sample());
+        Assert.Throws<InvalidDataException>(() => WorldReset.ReadBasements(bytes[..^3]));
+        Assert.Throws<InvalidDataException>(() => WorldReset.ReadBasements(bytes[..20]));
+    }
+
+    [Fact]
+    public void WhereNobodyHasBeenNothingIsOfferedLater()
+    {
+        var plan = WorldReset.Read(Mod("city", MapPlan), "city")!;
+        var save = Save("s", 500, (300, 300));
+        WorldReset.RememberFree(save, [plan]);
+        // players go there now, with the mod: these places are already the new map
+        Directory.CreateDirectory(Path.Combine(save, "map", "64"));
+        File.WriteAllBytes(Path.Combine(save, "map", "64", "96.bin"), [1]);
+        Assert.Empty(WorldReset.Pending(save, [plan]));
+
+        var been = Save("been", 500, (64, 96));
+        WorldReset.RememberFree(been, [plan]);
+        Assert.Single(WorldReset.Pending(been, [plan]));  // somebody was there before the mod: still to do
+    }
+
+    [Fact]
+    public void SinceWhenTheGameHasTheMapIsKeptWhileTheMapIsTheSame()
+    {
+        const string noSeen = """{"api": 1, "basements": [], "chunks": [[1, 1]], "cells": [[2, 3]], "ids": {"map": "aaa", "zones": ""}}""";
+        long Since(string dir) => WorldReset.Read(dir, "x")!.Ids["map"].Since;
+        var first = Mod("a", noSeen);
+        WorldReset.KeepSeen(null, first, 700);
+        Assert.Equal(700, Since(first));
+        var second = Mod("b", noSeen.Replace("}}", """}, "seen": {"map": {"id": "aaa", "at": 900}}}"""));
+        var file = Path.Combine(second, "42", WorldReset.FileName);
+        var built = File.GetLastWriteTimeUtc(file).AddHours(-1);
+        File.SetLastWriteTimeUtc(file, built);
+        Assert.Equal(900, Since(second));
+        var hash = WorldReset.Read(second, "x")!.Sha256;
+        WorldReset.KeepSeen(first, second, 1000);
+        Assert.Equal(700, Since(second));
+        Assert.Equal(built, File.GetLastWriteTimeUtc(file));
+        Assert.Equal(hash, WorldReset.Read(second, "x")!.Sha256);  // the date alone is not another plan
+        // An old copy from before this was kept: the world may have been made with it, so its own date counts
+        var plain = Mod("p", noSeen);
+        File.SetLastWriteTimeUtc(Path.Combine(plain, "42", WorldReset.FileName), DateTimeOffset.FromUnixTimeSeconds(600).UtcDateTime);
+        Assert.Equal(600, Since(plain));
+        var newer = Mod("n", noSeen);
+        WorldReset.KeepSeen(plain, newer, 1000);
+        Assert.Equal(600, Since(newer));
+        var third = Mod("c", noSeen.Replace("aaa", "bbb"));
+        WorldReset.KeepSeen(second, third, 1200);
+        Assert.Equal(1200, Since(third));
+    }
+
     [Fact]
     public void NoPlanOrUnknownFormat()
     {

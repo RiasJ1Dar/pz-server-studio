@@ -12,7 +12,21 @@ public sealed record ResetRoom(string Name, int Level, IReadOnlyList<int[]> Rect
 public sealed record ResetBasement(string Name, int X, int Y, int Z, int W, int H, IReadOnlyList<ResetRoom> Rooms);
 
 /// <summary>A world mod's 42\worlded-reset.json: what it changes in a world made before it.</summary>
-public sealed record ResetPlan(string ModId, string File, string Sha256, IReadOnlyList<ResetBasement> Basements, IReadOnlyList<(int X, int Y)> Chunks, int Edits);
+public sealed record ResetPlan(string ModId, string File, string Sha256, IReadOnlyList<ResetBasement> Basements, IReadOnlyList<(int X, int Y)> Chunks, int Edits)
+{
+    /// <summary>Whole cells (256x256 squares) of the mod's new map (editor 0.7.0+).</summary>
+    public IReadOnlyList<(int X, int Y)> Cells { get; init; } = [];
+    /// <summary>Changes on the new map itself: they matter to a world that already has the map, instead of <see cref="Cells"/>.</summary>
+    public IReadOnlyList<(int X, int Y)> Inside { get; init; } = [];
+    /// <summary>Why an old world cannot show all of it: "alone", "town", "zones".</summary>
+    public IReadOnlyList<string> NewWorld { get; init; } = [];
+    /// <summary>The map and the zones ("map", "zones"): their id and since when (Unix seconds) the game has these very ones. A mod
+    /// copied here by hand does not say it: then since it was built, so that a world made later keeps what players did on the map.</summary>
+    public IReadOnlyDictionary<string, (string Id, long Since)> Ids { get; init; } = new Dictionary<string, (string, long)>();
+    public string? MapId => Ids.TryGetValue("map", out var m) ? m.Id : null;
+    /// <summary>A world of its own, or a town in place of the game's: an old world cannot take it, only a new one.</summary>
+    public bool OnlyNewWorld => NewWorld.Any(w => w != "zones");
+}
 
 public sealed record ResetRefused(string ModId, string Name, int X, int Y, string Overlaps, int AtX, int AtY);
 
@@ -50,16 +64,68 @@ public static class WorldReset
                 (b["rooms"] as JsonArray ?? []).OfType<JsonObject>().Select(r => new ResetRoom(r["name"]!.GetValue<string>(), r["level"]!.GetValue<int>(),
                     (r["rects"] as JsonArray ?? []).OfType<JsonArray>().Select(x => x.Select(v => v!.GetValue<int>()).ToArray()).Where(x => x.Length == 4).ToList())).ToList()))
                 .ToList();
-            var chunks = (j["chunks"] as JsonArray ?? []).OfType<JsonArray>().Where(c => c.Count == 2)
-                .Select(c => (c[0]!.GetValue<int>(), c[1]!.GetValue<int>())).ToList();
+            var chunks = Pairs(j["chunks"]);
             var edits = (j["edits"] as JsonArray)?.Count ?? 0;
-            if (basements.Count == 0 && chunks.Count == 0) return null;
-            return new ResetPlan(modId, f, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), basements, chunks, edits);
+            var plan = new ResetPlan(modId, f, PlanHash(bytes), basements, chunks, edits)
+            {
+                Cells = Pairs(j["cells"]), Inside = Pairs(j["inside"]),
+                NewWorld = (j["new_world"] as JsonArray ?? []).Select(w => w!.GetValue<string>()).ToList(),
+                Ids = (j["ids"] as JsonObject ?? []).Select(kv => (kv.Key, Id: kv.Value?.GetValue<string>())).Where(x => !string.IsNullOrEmpty(x.Id))
+                    .ToDictionary(x => x.Key, x => (x.Id!, Since(j, x.Key, x.Id!) ?? Built(f))),
+            };
+            return basements.Count == 0 && chunks.Count == 0 && plan.Cells.Count == 0 && plan.Inside.Count == 0 && plan.NewWorld.Count == 0 ? null : plan;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException or NullReferenceException)
         {
             return null;
         }
+    }
+
+    private static List<(int X, int Y)> Pairs(JsonNode? a) => (a as JsonArray ?? []).OfType<JsonArray>().Where(c => c.Count == 2)
+        .Select(c => (c[0]!.GetValue<int>(), c[1]!.GetValue<int>())).ToList();
+
+    private static long? Since(JsonObject plan, string what, string id) =>
+        plan["seen"]?[what] is JsonObject s && s["id"]?.GetValue<string>() == id ? s["at"]?.GetValue<long>() : null;
+
+    private static long Built(string planFile) => new DateTimeOffset(File.GetLastWriteTimeUtc(planFile)).ToUnixTimeSeconds();
+
+    /// <summary>The plan file's SHA-256 without "seen", which only says since when the game has the map: the same plan with another date is the same plan.
+    /// Without "seen" it is the hash of the file as it is (what the markers of older versions hold), unless <paramref name="asJson"/>:
+    /// then only the contents count, for comparing the editor's file with its copy, which has got "seen" here.</summary>
+    public static string PlanHash(byte[] bytes, bool asJson = false)
+    {
+        try
+        {
+            if (JsonNode.Parse(bytes) is JsonObject j && (j.Remove("seen") || asJson)) bytes = Encoding.UTF8.GetBytes(j.ToJsonString());
+        }
+        catch (JsonException) { }
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Before a new build goes in place of the old one: since when the game has this very map and these zones. Kept from the
+    /// old copy while they stay the same (a world made in between has them), else what the editor wrote, else now.
+    /// </summary>
+    public static void KeepSeen(string? oldMod, string newMod, long now)
+    {
+        var f = Path.Combine(newMod, "42", FileName);
+        try
+        {
+            if (!File.Exists(f) || JsonNode.Parse(File.ReadAllBytes(f)) is not JsonObject j || j["ids"] is not JsonObject ids) return;
+            JsonObject? old = null;
+            try { if (oldMod is not null && Path.Combine(oldMod, "42", FileName) is var o && File.Exists(o)) old = JsonNode.Parse(File.ReadAllBytes(o)) as JsonObject; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+            var seen = new JsonObject();
+            foreach (var (what, node) in ids)
+                if (node?.GetValue<string>() is { Length: > 0 } id)
+                    seen[what] = new JsonObject { ["id"] = id, ["at"] = (old is null ? null : Since(old, what, id)) ?? (old?["ids"]?[what]?.GetValue<string>() == id ? Built(Path.Combine(oldMod!, "42", FileName)) : (long?)null) ?? Since(j, what, id) ?? now };
+            if (JsonNode.DeepEquals(seen, j["seen"])) return;
+            j["seen"] = seen;
+            var time = File.GetLastWriteTimeUtc(f);
+            File.WriteAllText(f, j.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.SetLastWriteTimeUtc(f, time);  // when it was built still counts (Pending)
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { }  // not a plan this app knows: left as it is
     }
 
     // ---- map_basements.bin: big-endian, Java DataOutput ----
@@ -72,6 +138,12 @@ public static class WorldReset
     }
 
     public static BasementsData ReadBasements(byte[] d)
+    {
+        try { return ParseBasements(d); }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException) { throw new InvalidDataException("map_basements.bin is cut short", ex); }
+    }
+
+    private static BasementsData ParseBasements(byte[] d)
     {
         if (d.Length < 16 || !d.AsSpan(0, 4).SequenceEqual(Magic)) throw new InvalidDataException("not a map_basements.bin");
         var o = 4;
@@ -157,21 +229,83 @@ public static class WorldReset
 
     // ---- what is still to do for a save ----
 
-    private static Dictionary<string, string> Marker(string save)
+    /// <summary>What the marker remembers: "mods" (the plans applied, by hash) or "maps" (the new maps this world has got).</summary>
+    private static Dictionary<string, string> Marker(string save, string what = "mods")
     {
         try
         {
             var f = Path.Combine(save, MarkerName);
-            if (File.Exists(f) && JsonNode.Parse(File.ReadAllText(f))?["mods"] is JsonObject m)
+            if (File.Exists(f) && JsonNode.Parse(File.ReadAllText(f))?[what] is JsonObject m)
                 return m.Where(kv => kv.Value is JsonValue).ToDictionary(kv => kv.Key, kv => kv.Value!.GetValue<string>());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { }
         return [];
     }
 
+    private static void Remember(string save, IEnumerable<ResetPlan> plans)
+    {
+        Dictionary<string, string> done = Marker(save), maps = Marker(save, "maps");
+        foreach (var p in plans)
+        {
+            done[p.ModId] = p.Sha256;
+            if (p.MapId is { } id) maps[p.ModId] = id;
+        }
+        static JsonObject Node(Dictionary<string, string> d) => new(d.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value)));
+        var m = new JsonObject { ["mods"] = Node(done) };
+        if (maps.Count > 0) m["maps"] = Node(maps);
+        File.WriteAllText(Path.Combine(save, MarkerName), m.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>
+    /// When the world was made (Unix seconds): the game writes map_basements.bin once, then. This app writes it too
+    /// (older versions did not keep its time), so in a world with the marker the folder's own date counts when it is earlier.
+    /// </summary>
+    private static long Made(string save)
+    {
+        var at = File.GetLastWriteTimeUtc(Path.Combine(save, BasementsFile));
+        if (File.Exists(Path.Combine(save, MarkerName)) && Directory.GetCreationTimeUtc(save) is var born && born < at) at = born;
+        return new DateTimeOffset(at).ToUnixTimeSeconds();
+    }
+
+    /// <summary>
+    /// The plan for this world (savefix.later in the editor): a world made when the game already had this very map, or one that
+    /// took the map here before, keeps its cells, and only the changes on the map are left; the same for the zones.
+    /// </summary>
+    public static ResetPlan Later(ResetPlan p, long made, string? tookMap = null)
+    {
+        bool Had(string what) => p.Ids.TryGetValue(what, out var i) && (made > i.Since || (what == "map" && i.Id == tookMap));
+        bool map = Had("map"), zones = Had("zones");
+        return p with
+        {
+            Chunks = map ? p.Chunks.Concat(p.Inside).Distinct().ToList() : p.Chunks,
+            Cells = map ? [] : p.Cells,
+            NewWorld = p.NewWorld.Where(w => !(w == "zones" ? zones : map)).ToList(),
+        };
+    }
+
+    /// <summary>What this world cannot take from the mods, by mod: only a new world shows it ("alone", "town", "zones"). Empty without a world.</summary>
+    public static Dictionary<string, IReadOnlyList<string>> NeedNewWorld(string save, IEnumerable<ResetPlan> plans)
+    {
+        if (!File.Exists(Path.Combine(save, BasementsFile))) return [];
+        var made = Made(save);
+        var maps = Marker(save, "maps");
+        return plans.Select(p => Later(p, made, maps.GetValueOrDefault(p.ModId))).Where(p => p.NewWorld.Count > 0).ToDictionary(p => p.ModId, p => p.NewWorld);
+    }
+
+    /// <summary>
+    /// Right after mods were put on a stopped server: where nobody has been, their changes simply appear, so such a plan is
+    /// done. Without this the places players see later (already with the mod) would be offered for rebuilding.
+    /// </summary>
+    public static void RememberFree(string save, IEnumerable<ResetPlan> plans)
+    {
+        var free = Pending(save, plans).Where(p => !p.OnlyNewWorld && Apply(save, [p], dryRun: true) is { Added.Count: 0, Refused.Count: 0, Chunks.Count: 0 }).ToList();
+        if (free.Count > 0) Remember(save, free);
+    }
+
     /// <summary>
     /// The plans this world still lacks. Not one applied here before (same file, by SHA-256), nor one the world was made
-    /// with: map_basements.bin newer than the plan and every basement of it already in the save.
+    /// with: map_basements.bin newer than the plan and every basement of it already in the save. As <see cref="Later"/> leaves
+    /// them for this world; the ones only a new world can take are among them (<see cref="ResetPlan.OnlyNewWorld"/>).
     /// </summary>
     public static List<ResetPlan> Pending(string save, IEnumerable<ResetPlan> plans)
     {
@@ -182,15 +316,37 @@ public static class WorldReset
         try { data = ReadBasements(File.ReadAllBytes(bin)); } catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentOutOfRangeException or IndexOutOfRangeException) { }
         var have = data?.Placements.Select(p => (p.Name, p.X, p.Y, p.Z)).ToHashSet() ?? [];
         var binTime = File.GetLastWriteTimeUtc(bin);
-        return plans.Where(p => !(done.TryGetValue(p.ModId, out var sha) && sha == p.Sha256)
-            && !(binTime > File.GetLastWriteTimeUtc(p.File) && p.Basements.All(b => have.Contains((b.Name, b.X, b.Y, b.Z))))).ToList();
+        var made = Made(save);
+        var maps = Marker(save, "maps");
+        return plans.Where(p => !(done.TryGetValue(p.ModId, out var sha) && sha == p.Sha256))
+            .Select(p => Later(p, made, maps.GetValueOrDefault(p.ModId)))
+            .Where(p => p.Cells.Count > 0 || p.OnlyNewWorld  // made before this map, whenever the mod was built
+                || !(binTime > File.GetLastWriteTimeUtc(p.File) && p.Basements.All(b => have.Contains((b.Name, b.X, b.Y, b.Z))))).ToList();
     }
 
-    /// <summary>The save's chunk files the plans would delete (map\wx\wy.bin that exist), as relative paths.</summary>
-    public static List<string> ChunkFiles(string save, IEnumerable<ResetPlan> plans) =>
-        plans.SelectMany(p => p.Chunks).Distinct().OrderBy(c => c.X).ThenBy(c => c.Y)
-            .Select(c => Path.Combine("map", c.X.ToString(System.Globalization.CultureInfo.InvariantCulture), c.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".bin"))
-            .Where(f => File.Exists(Path.Combine(save, f))).ToList();
+    /// <summary>The save's chunk files the plans would delete (map\wx\wy.bin that exist: their chunks and those of their cells), as relative paths.</summary>
+    public static List<string> ChunkFiles(string save, IReadOnlyCollection<ResetPlan> plans)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string Rel((int X, int Y) c) => Path.Combine("map", c.X.ToString(inv), c.Y.ToString(inv) + ".bin");
+        var chunks = plans.SelectMany(p => p.Chunks).Where(c => File.Exists(Path.Combine(save, Rel(c)))).ToHashSet();
+        foreach (var column in plans.SelectMany(p => p.Cells).Distinct().GroupBy(c => c.X, c => c.Y))
+        {
+            var rows = column.ToHashSet();
+            for (var wx = column.Key * CellChunks; wx < (column.Key + 1) * CellChunks; wx++)
+            {
+                var dir = Path.Combine(save, "map", wx.ToString(inv));
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in Directory.EnumerateFiles(dir, "*.bin"))
+                    if (int.TryParse(Path.GetFileNameWithoutExtension(f), System.Globalization.NumberStyles.AllowLeadingSign, inv, out var wy)
+                        && rows.Contains((int)Math.Floor((double)wy / CellChunks))) chunks.Add((wx, wy));
+            }
+        }
+        return chunks.OrderBy(c => c.X).ThenBy(c => c.Y).Select(Rel).ToList();
+    }
+
+    /// <summary>A cell is 256x256 squares, 32x32 chunks.</summary>
+    private const int CellChunks = 32;
 
     /// <summary>
     /// Applies the plans to a save (the caller has stopped the server and made a backup). <paramref name="dryRun"/>: only say
@@ -209,6 +365,7 @@ public static class WorldReset
             {
                 var tmp = bin + ".pzss-new";
                 File.WriteAllBytes(tmp, WriteBasements(data));
+                File.SetLastWriteTimeUtc(tmp, File.GetLastWriteTimeUtc(bin));  // its time says when the world was made
                 File.Move(tmp, bin, overwrite: true);
             }
         }
@@ -216,10 +373,7 @@ public static class WorldReset
         if (!dryRun)
         {
             foreach (var c in chunks) File.Delete(Path.Combine(save, c));
-            var done = Marker(save);
-            foreach (var p in plans) done[p.ModId] = p.Sha256;
-            var m = new JsonObject { ["mods"] = new JsonObject(done.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))) };
-            File.WriteAllText(Path.Combine(save, MarkerName), m.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            Remember(save, plans);
         }
         return new ResetResult(plans.Select(p => p.ModId).ToList(), added, present, refused, chunks);
     }

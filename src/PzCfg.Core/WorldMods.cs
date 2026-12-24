@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http;
@@ -275,21 +276,84 @@ public static class WorldMods
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    private static IEnumerable<string> Files(string dir) =>
-        Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
-            .Where(f => !Path.GetFileName(f).Equals(ProjectFile, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// What the editor keeps for itself in a mod's folder, the game does not need it (the same list as the editor's own
+    /// "put into the game"). worlded-base, the base of a city map, takes gigabytes.
+    /// </summary>
+    private static readonly HashSet<string> EditorsOwn = new(StringComparer.OrdinalIgnoreCase)
+        { ProjectFile, ".worlded-mcp-backup", "own-tiles", "worlded-plans", "worlded-base", "view.jpg", "view-part.jpg" };
 
-    /// <summary>The files of a mod (paths, sizes, contents), without the editor's project file: equal for two equal copies.</summary>
+    private static bool IsEditorsOwn(string name) => EditorsOwn.Contains(name) || name.EndsWith(".bak", StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<FileInfo> Files(string dir)
+    {
+        var left = new Stack<DirectoryInfo>([new DirectoryInfo(dir)]);
+        while (left.TryPop(out var d))
+            foreach (var e in d.EnumerateFileSystemInfos())
+            {
+                if (IsEditorsOwn(e.Name)) continue;
+                if (e is DirectoryInfo sub) left.Push(sub);
+                else if (e is FileInfo f) yield return f;
+            }
+    }
+
+    private static string Rel(string dir, FileInfo f) => Path.GetRelativePath(dir, f.FullName).Replace('\\', '/').ToLowerInvariant();
+
+    private static bool IsPlan(FileInfo f) => f.Name.Equals(WorldReset.FileName, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A file's hash, remembered while its size and time stay: a city map has thousands of files.</summary>
+    private static readonly ConcurrentDictionary<(string Path, long Size, long Time), string> Hashes = new();
+
+    private static string Hash(FileInfo f) => Hashes.GetOrAdd((f.FullName, f.Length, f.LastWriteTimeUtc.Ticks), static k =>
+    {
+        if (Path.GetFileName(k.Path).Equals(WorldReset.FileName, StringComparison.OrdinalIgnoreCase)) return WorldReset.PlanHash(File.ReadAllBytes(k.Path), asJson: true);
+        using var s = File.OpenRead(k.Path);
+        return Convert.ToHexString(SHA256.HashData(s));
+    });
+
+    /// <summary>
+    /// Whether two copies of a mod are the same for the game. Quick: names and sizes first, and only files whose time
+    /// differs are read (a copy keeps the time). A file that cannot be read now (the editor is building) means not the same.
+    /// </summary>
+    public static bool Same(string a, string b)
+    {
+        try { return SameFiles(a, b); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static bool SameFiles(string a, string b)
+    {
+        if (!Directory.Exists(a) || !Directory.Exists(b)) return false;
+        var other = Files(b).ToDictionary(f => Rel(b, f), StringComparer.Ordinal);
+        var check = new List<(FileInfo A, FileInfo B)>();
+        var count = 0;
+        foreach (var f in Files(a))
+        {
+            count++;
+            if (!other.TryGetValue(Rel(a, f), out var g)) return false;
+            // The plan also says since when the game has this map: that alone does not make another version.
+            if (IsPlan(f)) check.Add((f, g));
+            else if (f.Length != g.Length) return false;
+            else if (f.LastWriteTimeUtc != g.LastWriteTimeUtc) check.Add((f, g));
+        }
+        return count == other.Count && check.All(x => Hash(x.A) == Hash(x.B));
+    }
+
+    /// <summary>Names, sizes and times of a mod's files: changes with every build, and nothing is read.</summary>
+    public static string Stamp(string dir)
+    {
+        if (!Directory.Exists(dir)) return "";
+        var text = string.Join('\n', Files(dir).Select(f => $"{Rel(dir, f)}|{f.Length}|{f.LastWriteTimeUtc.Ticks}").Order(StringComparer.Ordinal));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    }
+
+    /// <summary>The files of a mod (paths, contents), without what is the editor's own: equal for two equal copies.</summary>
     public static string Fingerprint(string dir)
     {
         if (!Directory.Exists(dir)) return "";
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var f in Files(dir).Select(f => (Rel: Path.GetRelativePath(dir, f).Replace('\\', '/').ToLowerInvariant(), Full: f)).OrderBy(f => f.Rel, StringComparer.Ordinal))
-        {
-            sha.AppendData(Encoding.UTF8.GetBytes(f.Rel + "\n"));
-            using var s = File.OpenRead(f.Full);
-            sha.AppendData(SHA256.HashData(s));
-        }
+        foreach (var f in Files(dir).Select(f => (Rel: Rel(dir, f), File: f)).OrderBy(f => f.Rel, StringComparer.Ordinal))
+            sha.AppendData(Encoding.UTF8.GetBytes(f.Rel + "\n" + Hash(f.File) + "\n"));
         return Convert.ToHexString(sha.GetHashAndReset());
     }
 
@@ -297,7 +361,7 @@ public static class WorldMods
         string.Equals(DedicatedServer.RealPath(a).TrimEnd('\\'), DedicatedServer.RealPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Copies a built mod into &lt;profile&gt;\mods\&lt;id&gt; (without the project file). An older copy there is moved to
+    /// Copies a built mod into &lt;profile&gt;\mods\&lt;id&gt; (without the editor's own files). An older copy there is moved to
     /// &lt;backupRoot&gt;\&lt;id&gt;-&lt;time&gt; first. Nothing is copied when both are the same folder (a link).
     /// </summary>
     public static WorldModInstall Install(string srcDir, string profileModsDir, string backupRoot)
@@ -318,12 +382,12 @@ public static class WorldMods
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         try
         {
-            foreach (var f in Files(srcDir))
-            {
-                var to = Path.Combine(tmp, Path.GetRelativePath(srcDir, f));
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Copy(f, to);
-            }
+            // Several at a time: a city map has thousands of files, and an antivirus looks at each one.
+            var files = Files(srcDir).Select(f => (File: f, To: Path.Combine(tmp, Path.GetRelativePath(srcDir, f.FullName)))).ToList();
+            foreach (var d in files.Select(f => Path.GetDirectoryName(f.To)!).Distinct()) Directory.CreateDirectory(d);
+            try { Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 8 }, f => f.File.CopyTo(f.To)); }
+            catch (AggregateException ex) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]); }
+            WorldReset.KeepSeen(backup, tmp, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             Directory.Move(tmp, dst);
         }
         catch

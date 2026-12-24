@@ -65,7 +65,7 @@ public sealed partial class Bridge
         };
     }
 
-    /// <summary>The embedded editor's points for a mod built before it wrote worlded-spawns.json, by folder and fingerprint.</summary>
+    /// <summary>The embedded editor's points for a mod built before it wrote worlded-spawns.json, by folder and stamp.</summary>
     private readonly Dictionary<string, (string Key, List<WorldSpawn> Spawns, int Missing)> _editorSpawns = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -78,7 +78,7 @@ public sealed partial class Bridge
         var own = WorldMods.Spawns(dir);
         if (!own.Any(x => x.Guess) || EditorHost is not { Running: true, Ready: { } ready } host
             || !Version.TryParse(ready.Version, out var v) || v < new Version(0, 5, 3)) return (own, 0);
-        var key = WorldMods.Fingerprint(dir);
+        var key = WorldMods.Stamp(dir);
         if (_editorSpawns.TryGetValue(dir, out var c) && c.Key == key) return (c.Spawns, c.Missing);
         try
         {
@@ -150,6 +150,7 @@ public sealed partial class Bridge
         ["chunks"] = r.Chunks.Count,
         ["chunkList"] = new JsonArray(r.Chunks.Take(40).Select(x => (JsonNode)x).ToArray()),
         ["edits"] = plans.Sum(p => p.Edits),
+        ["wholeMap"] = plans.Any(p => p.Cells.Count > 0),
     };
 
     /// <summary>What the server's world still lacks of its mods (a dry run), or null when nothing.</summary>
@@ -159,10 +160,27 @@ public sealed partial class Bridge
         var save = ServerWorld.SaveDir(cfg);
         try
         {
-            var pending = WorldReset.Pending(save, ResetPlans(mods));
-            return pending.Count == 0 ? null : ResetNode(WorldReset.Apply(save, pending, dryRun: true), pending);
+            var pending = WorldReset.Pending(save, ResetPlans(mods)).Where(p => !p.OnlyNewWorld).ToList();
+            if (pending.Count == 0) return null;
+            var r = WorldReset.Apply(save, pending, dryRun: true);
+            return r is { Added.Count: 0, Refused.Count: 0, Chunks.Count: 0 } ? null : ResetNode(r, pending);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+    }
+
+    /// <summary>What only a new world shows, by mod: a world of its own, a town in place of the game's, zones. See WorldReset.NeedNewWorld.</summary>
+    private Dictionary<string, IReadOnlyList<string>> NeedNewWorld(ServerConfig cfg, IReadOnlyList<string> mods)
+    {
+        try { return ServerWorld.Exists(cfg) ? WorldReset.NeedNewWorld(ServerWorld.SaveDir(cfg), ResetPlans(mods)) : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>After mods went onto a stopped server: where nobody has been, nothing is left to rebuild (WorldReset.RememberFree).</summary>
+    private void RememberFree(ServerConfig cfg)
+    {
+        if (!ServerWorld.Exists(cfg) || ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0) return;
+        try { WorldReset.RememberFree(ServerWorld.SaveDir(cfg), ResetPlans(ServerMods.ParseList(_ws.Open(cfg.Name).Ini.Get("Mods")))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }  // only a memory: the page offers more than needed
     }
 
     /// <summary>
@@ -173,7 +191,7 @@ public sealed partial class Bridge
     {
         var cfg = _ws.Open(p["server"]!.GetValue<string>());
         var save = ServerWorld.SaveDir(cfg);
-        var pending = WorldReset.Pending(save, ResetPlans(ServerMods.ParseList(cfg.Ini.Get("Mods"))));
+        var pending = WorldReset.Pending(save, ResetPlans(ServerMods.ParseList(cfg.Ini.Get("Mods")))).Where(x => !x.OnlyNewWorld).ToList();
         if (pending.Count == 0) return new JsonObject { ["ok"] = true, ["nothing"] = true };
         WorldBackup backup;
         try { backup = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); }  // also refuses while the server runs
@@ -195,6 +213,7 @@ public sealed partial class Bridge
         var src = WorldMods.List(srcDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         var dst = WorldMods.List(ProfileModsDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         var regions = SpawnRegionsOf(cfg);
+        var newWorld = NeedNewWorld(cfg, mods);
         var list = new JsonArray();
         foreach (var id in src.Keys.Union(dst.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
@@ -216,8 +235,9 @@ public sealed partial class Bridge
                 ["installed"] = d is not null,
                 ["linked"] = linked,
                 // The copy on the server is the one the editor built last.
-                ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Fingerprint(s.Dir) == WorldMods.Fingerprint(d.Dir))),
+                ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Same(s.Dir, d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
+                ["newWorld"] = new JsonArray((newWorld.GetValueOrDefault(m.Id) ?? []).Select(x => (JsonNode)x).ToArray()),
                 ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside, ["guess"] = x.Guess }).ToArray()),
                 ["spawnMissing"] = missing,
                 // Players start there: the server's only spawn region is this mod's points.
@@ -292,8 +312,13 @@ public sealed partial class Bridge
         var plan = ServerMods.Plan(all, wanted, cfg.Ini.Get("Map"), string.Join(';', workshop), _ws.GameVersion, _ws.ProfileDir);
         // A mod already on the server may have got a map since (or its map became a world of its own): then Map= changes too.
         if (wanted.Count == current.Count && workshop.Count == items.Count
-            && plan.Map.SequenceEqual(ServerMods.ParseList(cfg.Ini.Get("Map"), false))) return new JsonObject { ["ok"] = true, ["backup"] = null };
+            && plan.Map.SequenceEqual(ServerMods.ParseList(cfg.Ini.Get("Map"), false)))
+        {
+            RememberFree(cfg);  // the mod itself may be a new build
+            return new JsonObject { ["ok"] = true, ["backup"] = null };
+        }
         var r = ServerMods.Apply(cfg, _ws.Schema, plan, all, _ws.GameDir, true);
+        if (r.Ok) RememberFree(cfg);
         return new JsonObject
         {
             ["ok"] = r.Ok,

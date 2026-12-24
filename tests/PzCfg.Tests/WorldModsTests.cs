@@ -169,6 +169,48 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void TheEditorsOwnFilesStayInTheEditor()
+    {
+        var src = BuiltMod(@"work\mods", "City", lift: false);
+        Write(@"work\mods\City\worlded-base\1a2b\big.bin", "gigabytes");
+        Write(@"work\mods\City\worlded-plans\a.json", "{}");
+        Write(@"work\mods\City\view.jpg", "x");
+        Write(@"work\mods\City\42\mod.info.bak", "x");
+        Write(@"work\mods\City\42\media\maps\City\1_1.lotheader", "map");
+        Write(@"work\mods\City\42\worlded-reset.json", """{"api":1,"basements":[],"chunks":[],"cells":[[1,1]],"ids":{"map":"aaa"},"seen":{"map":{"id":"aaa","at":5}}}""");
+        var profileMods = Path.Combine(root, @"profile\mods");
+        var first = WorldMods.Install(src, profileMods, Path.Combine(root, "backups")).Dir;
+        Assert.Equal(["42"], Directory.EnumerateFileSystemEntries(first).Select(Path.GetFileName));
+        Assert.False(File.Exists(Path.Combine(first, @"42\mod.info.bak")));
+        Assert.True(File.Exists(Path.Combine(first, @"42\media\maps\City\1_1.lotheader")));
+        Assert.True(WorldMods.Same(src, first));
+
+        // The editor built the same map again a day later: the same mod, and the old date stays
+        Write(@"work\mods\City\42\worlded-reset.json", """{"api":1,"basements":[],"chunks":[],"cells":[[1,1]],"ids":{"map":"aaa"},"seen":{"map":{"id":"aaa","at":86405}}}""");
+        File.SetLastWriteTimeUtc(Path.Combine(src, @"42\media\maps\City\1_1.lotheader"), DateTime.UtcNow.AddDays(1));
+        Assert.True(WorldMods.Same(src, first));
+        var second = WorldMods.Install(src, profileMods, Path.Combine(root, "backups2")).Dir;
+        Assert.Equal(5, WorldReset.Read(second, "City")!.Ids["map"].Since);
+        Assert.True(WorldMods.Same(src, second));
+
+        // Built outside the app, the editor's own copy has no "seen": still the same mod
+        Write(@"work\mods\City\42\worlded-reset.json", """{"api": 1, "basements": [], "chunks": [], "cells": [[1,1]], "ids": {"map":"aaa"}}""");
+        Assert.True(WorldMods.Same(src, second));
+
+        // The same length, other contents; then a file more
+        Write(@"work\mods\City\42\media\maps\City\1_1.lotheader", "pam");
+        File.SetLastWriteTimeUtc(Path.Combine(src, @"42\media\maps\City\1_1.lotheader"), DateTime.UtcNow.AddDays(2));
+        Assert.False(WorldMods.Same(src, second));
+        WorldMods.Install(src, profileMods, Path.Combine(root, "backups3"));
+        Assert.True(WorldMods.Same(src, second));
+        var stamp = WorldMods.Stamp(src);
+        Write(@"work\mods\City\42\media\maps\City\1_2.lotheader", "new");
+        Assert.NotEqual(stamp, WorldMods.Stamp(src));
+        Assert.False(WorldMods.Same(src, second));
+        Assert.False(WorldMods.Same(second, src));
+    }
+
+    [Fact]
     public void PointsOfTheModsOwnRegionAreNotTakenAsBunkers()
     {
         static System.Text.Json.Nodes.JsonObject File1(string rows) => (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(
