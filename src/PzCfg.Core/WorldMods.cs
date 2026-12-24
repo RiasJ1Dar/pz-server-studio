@@ -375,10 +375,12 @@ public static class WorldMods
         {
             backup = Path.Combine(backupRoot, mod.Id + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(backupRoot);
-            Directory.Move(dst, backup);
+            MoveMod(dst, backup);
             BackupSpace.PruneMods(backupRoot);
         }
-        var tmp = dst + ".pzcfg-tmp";
+        // Not in the mods folder: a running server or game watches it and every folder made in it, and a folder
+        // whose subfolder is watched cannot be renamed.
+        var tmp = Path.Combine(backupRoot, mod.Id + ".pzcfg-tmp");
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         try
         {
@@ -388,7 +390,8 @@ public static class WorldMods
             try { Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 8 }, f => f.File.CopyTo(f.To)); }
             catch (AggregateException ex) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]); }
             WorldReset.KeepSeen(backup, tmp, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            Directory.Move(tmp, dst);
+            Directory.CreateDirectory(profileModsDir);
+            MoveMod(tmp, dst);
         }
         catch
         {
@@ -397,6 +400,13 @@ public static class WorldMods
             throw;
         }
         return new WorldModInstall(dst, backup);
+    }
+
+    /// <summary>A server or game that has loaded the mod keeps its folders open: they can be moved only after it stops.</summary>
+    private static void MoveMod(string from, string to)
+    {
+        try { Directory.Move(from, to); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new InvalidOperationException("world.modInUse", ex); }
     }
 }
 

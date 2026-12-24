@@ -230,7 +230,7 @@ public static class ServerMods
         if (copyLocal)
             foreach (var c in plan.Copies.Where(c => !c.Exists))
             {
-                CopyDir(c.From, c.To);
+                CopyDir(c.From, c.To, BackupSpace.ModsDir(cfg.ProfileDir));
                 copied.Add(c.To);
             }
         return new ModApplyResult(true, null, r.BackupDir, copied, spawnsChanged, plan);
@@ -238,15 +238,17 @@ public static class ServerMods
 
     public static string MapPointsFile(string mapFolder) => "media/maps/" + mapFolder + "/spawnpoints.lua";
 
-    private static void CopyDir(string from, string to)
+    private static void CopyDir(string from, string to, string tmpRoot)
     {
-        var tmp = to + ".pzcfg-tmp";
+        // Not beside the mod: a running server watches the mods folder, and a folder it watches inside cannot be renamed.
+        var tmp = Path.Combine(tmpRoot, Path.GetFileName(to) + ".pzcfg-tmp");
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
             Directory.CreateDirectory(Path.Combine(tmp, Path.GetRelativePath(from, dir)));
         Directory.CreateDirectory(tmp);
         foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
             File.Copy(file, Path.Combine(tmp, Path.GetRelativePath(from, file)));
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         Directory.Move(tmp, to);
     }
 }

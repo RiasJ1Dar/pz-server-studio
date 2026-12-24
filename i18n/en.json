@@ -825,6 +825,7 @@
     "world.notEditor": "This folder has no world editor (no worldeditor.py).",
     "world.noEntry": "The editor's folder has no WorldEditor.cmd or PzWorldEditor.exe.",
     "world.notWorldMod": "This is not a world mod.",
+    "world.modInUse": "The mod's files are in use: the server or the game keeps them open. Stop it and install the mod again. Nothing has been changed yet.",
     "world.notBuilt": "The mod is not built yet: press \"Build the mod\" in the world editor.",
     "world.running": "The server is running: stop it first.",
     "world.none": "The server has no world yet: it appears after the first start.",

@@ -141,6 +141,37 @@ public class WorldModsTests : IDisposable
         Assert.Empty(WorldMods.List(Path.Combine(root, "missing")));
     }
 
+    /// <summary>A running server watches the mods folder and every folder made in it (found with a real server, 24.12.2026).</summary>
+    [Fact]
+    public void InstallWorksWhileAServerWatchesTheModsFolderAndSaysWhenTheModIsInUse()
+    {
+        var src = BuiltMod(@"work\mods", "Watched", lift: false);
+        var profileMods = Path.Combine(root, @"profile\mods");
+        var backups = Path.Combine(root, @"profile\pzcfg-backups\_mods");
+        Directory.CreateDirectory(profileMods);
+        var held = new List<FileSystemWatcher>();
+        void Hold(string dir) { lock (held) held.Add(new FileSystemWatcher(dir) { EnableRaisingEvents = true }); }
+        using var mods = new FileSystemWatcher(profileMods) { IncludeSubdirectories = false };
+        mods.Created += (_, e) => { try { foreach (var d in Directory.EnumerateDirectories(e.FullPath, "*", SearchOption.AllDirectories)) Hold(d); } catch (IOException) { } };
+        mods.EnableRaisingEvents = true;
+        try
+        {
+            var first = WorldMods.Install(src, profileMods, backups);
+            Assert.Null(first.Backup);
+            Assert.Equal(["Watched"], Directory.GetDirectories(profileMods).Select(Path.GetFileName));
+
+            // The mod is loaded: a new build has to wait, and the server's copy stays whole.
+            Hold(Path.Combine(first.Dir, "42", "media"));
+            var before = WorldMods.Fingerprint(first.Dir);
+            File.WriteAllText(Path.Combine(src, @"42\media\lua\shared\Watched\Basements.lua"), "changed");
+            Assert.Equal("world.modInUse", Assert.Throws<InvalidOperationException>(() => WorldMods.Install(src, profileMods, backups)).Message);
+            Assert.Equal(before, WorldMods.Fingerprint(first.Dir));
+        }
+        finally { mods.Dispose(); lock (held) foreach (var w in held) w.Dispose(); }
+        Assert.NotNull(WorldMods.Install(src, profileMods, backups).Backup);
+        Assert.Empty(Directory.GetDirectories(backups, "*.pzcfg-tmp"));
+    }
+
     [Fact]
     public void InstallCopiesWithoutTheProjectAndKeepsTheOldCopy()
     {
