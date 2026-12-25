@@ -287,4 +287,15 @@ public class WorldModsTests : IDisposable
         Assert.Equal("Parking", on.Name);
         Assert.Equal(0, on.Basements);
     }
+
+    /// <summary>A mod that only moves or demolishes houses has no map id in its plan, yet its map must be in Map= all the same.</summary>
+    [Fact]
+    public void TheServerSaysWhichMapsOfAModItDoesNotRead()
+    {
+        Assert.Equal(["MovedHouse"], ServerMods.MapsNotRead("Muldraugh, KY", ["MovedHouse"]));
+        Assert.Equal(["B"], ServerMods.MapsNotRead("a;Muldraugh, KY", ["A", "B"]));
+        Assert.Empty(ServerMods.MapsNotRead("MovedHouse;Muldraugh, KY", ["MovedHouse"]));
+        Assert.Empty(ServerMods.MapsNotRead("DEFAULT", ["MovedHouse"]));  // the game takes every map then
+        Assert.Empty(ServerMods.MapsNotRead(null, ["MovedHouse"]));
+    }
 }

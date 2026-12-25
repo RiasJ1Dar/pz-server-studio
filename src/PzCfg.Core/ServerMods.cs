@@ -52,6 +52,10 @@ public static class ServerMods
         .Distinct(StringComparer.Ordinal)
         .ToList();
 
+    /// <summary>The map folders a server with this Map= does not read. Without a list, or with DEFAULT, the game reads all there are.</summary>
+    public static List<string> MapsNotRead(string? map, IEnumerable<string> folders) => ParseList(map, false) is { Count: > 0 } read && read is not ["DEFAULT"]
+        ? folders.Except(read, StringComparer.OrdinalIgnoreCase).ToList() : [];
+
     private static readonly Regex ModLine = new(@"^\s*mod\s*=\s*(.+?)\s*,?\s*$", RegexOptions.Multiline);
 
     /// <summary>The mods the player has enabled in the game's main menu: &lt;profile&gt;\mods\default.txt (read only).</summary>

@@ -142,9 +142,8 @@ public sealed partial class Bridge
     }
 
     /// <summary>The maps of this mod that the server does not read (not in Map=): its world cannot take them yet.</summary>
-    private List<string> MapsNotRead(ServerConfig cfg, ResetPlan p) => p.MapId is null ? []
-        : (_ws.AllMods().FirstOrDefault(m => m.Id == p.ModId)?.MapFolders ?? [])
-            .Except(ServerMods.ParseList(cfg.Ini.Get("Map"), false), StringComparer.OrdinalIgnoreCase).ToList();
+    private List<string> MapsNotRead(ServerConfig cfg, ResetPlan p) =>
+        ServerMods.MapsNotRead(cfg.Ini.Get("Map"), _ws.AllMods().FirstOrDefault(m => m.Id == p.ModId)?.MapFolders ?? []);
 
     private static JsonObject ResetNode(ResetResult r, IEnumerable<ResetPlan> plans) => new()
     {
