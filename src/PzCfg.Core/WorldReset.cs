@@ -19,7 +19,7 @@ public sealed record ResetPlan(string ModId, string File, string Sha256, IReadOn
     public IReadOnlyList<(int X, int Y)> Cells { get; init; } = [];
     /// <summary>Changes on the new map itself: they matter to a world that already has the map, instead of <see cref="Cells"/>.</summary>
     public IReadOnlyList<(int X, int Y)> Inside { get; init; } = [];
-    /// <summary>Why an old world cannot show all of it: "alone", "town", "zones".</summary>
+    /// <summary>Why an old world cannot show all of it: "alone", "town", "zones" (only in mods built before editor 0.8.0: since then a mod adds its zones itself).</summary>
     public IReadOnlyList<string> NewWorld { get; init; } = [];
     /// <summary>The map and the zones ("map", "zones"): their id and since when (Unix seconds) the game has these very ones. A mod
     /// copied here by hand does not say it: then since it was built, so that a world made later keeps what players did on the map.</summary>

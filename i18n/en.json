@@ -758,11 +758,11 @@
     "worldResetNothing": "The world already has all the mods' changes.",
     "worldResetWholeMap": "This includes the mod's whole new map: every place on it where players have been becomes what it is in the mod now.",
     "worldLacksAll": "needs a new world",
-    "worldLacksZones": "zones: only in a new world",
+    "worldLacksZones": "zones: save the mod again",
     "worldLacksTitle": "The server's world was made before this map, so the map won't appear in it. The app puts the old world in the backups, and on the next start the server makes a new one.",
     "worldLacks_alone": "This mod is a world of its own: there is no way into it from the server's old world.",
     "worldLacks_town": "The mod puts its town in place of the game's: traces of the old houses would stay in the old world.",
-    "worldLacks_zones": "The game reads the mod's zones (animals, parked cars, richer and poorer areas) only when it makes a world. The rest of the mod works in this world."
+    "worldLacks_zones": "The game reads the mod's zones (animals, parked cars, richer and poorer areas) only when it makes a world. Open the mod in the editor, save it once more and update it on the server: then the zones appear in this world too. The rest of the mod works already."
   },
   "err": {
     "boolean": "Must be true or false",
