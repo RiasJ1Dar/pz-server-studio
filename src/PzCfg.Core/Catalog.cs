@@ -271,7 +271,12 @@ public sealed class Workspace
     public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); _schemas.Clear(); ClearMaps(); } }
     public string? GameDir { get; }
     public Schema Schema { get; }
-    public Version GameVersion { get; }
+    /// <summary>The version whose settings the bundled schema knows.</summary>
+    public Version SchemaVersion { get; }
+    /// <summary>The installed game's own version text ("42.23.0-RC4"), or the dedicated server's where there is no game; null when neither is here.</summary>
+    public string? InstalledGame => GameVersionReader.OfInstall(GameDir) ?? GameVersionReader.OfInstall(ServerInstallDir);
+    /// <summary>The installed game's version, which decides what mods fit; the schema's when no game is found. The game may be updated while the app runs.</summary>
+    public Version GameVersion => GameVersionReader.Parse(InstalledGame) ?? SchemaVersion;
     private readonly Dictionary<string, Translations> _translations = new();
 
     public Workspace(string? profileDir = null, string? gameDir = null)
@@ -279,7 +284,7 @@ public sealed class Workspace
         ProfileDir = profileDir ?? GameLocator.DefaultProfileDir;
         GameDir = gameDir ?? GameLocator.FindGameDir();
         Schema = Schema.LoadBundled().WithGameDefaults(GameDir);
-        GameVersion = Version.TryParse(Schema.GameVersion, out var v) ? v : new Version(42, 0);
+        SchemaVersion = Version.TryParse(Schema.GameVersion, out var v) ? v : new Version(42, 0);
     }
 
     public void SetProfile(string dir)
@@ -306,14 +311,18 @@ public sealed class Workspace
 
     private readonly Dictionary<string, IReadOnlyList<ModInfo>> _mods = new();
     private IReadOnlyList<ModInfo>? _allMods;
+    private Version? _allModsGame; // which game version they were read for: it chooses a mod's version folder
 
     /// <summary>Every installed mod this PC has (Workshop downloads, the profile's mods\ and Workshop\); kept until refresh.</summary>
     public IReadOnlyList<ModInfo> AllMods(bool refresh = false)
     {
-        if (_allMods is not null && !refresh) return _allMods;
+        var game = GameVersion;
+        if (_allMods is not null && !refresh && game == _allModsGame) return _allMods;
+        refresh |= _allModsGame is not null && game != _allModsGame;
+        _allModsGame = game;
         try
         {
-            _allMods = ModLocator.FindAll(ProfileDir, GameVersion, [PlayerProfileDir],
+            _allMods = ModLocator.FindAll(ProfileDir, game, [PlayerProfileDir],
                 ServerInstallDir is null ? null : [DedicatedServer.WorkshopContentDir(ServerInstallDir)]);
         }
         catch (IOException) { _allMods = []; }

@@ -38,6 +38,16 @@ internal static class EmbeddedEditor
         return (null, null);
     }
 
+    /// <summary>The version of the editor inside this app, or null.</summary>
+    public static string? Version
+    {
+        get
+        {
+            using var pin = typeof(EmbeddedEditor).Assembly.GetManifestResourceStream("worlded/PzWorldEditor.json");
+            return pin is null ? null : JsonNode.Parse(pin)?["version"]?.GetValue<string>();
+        }
+    }
+
     /// <summary>
     /// The editor exe inside this app, unpacked to %LOCALAPPDATA%\PzServerConfig\WorldEditor\&lt;version&gt;
     /// (checked by the SHA-256 written at build time); older versions there are removed. Null when the app has none.

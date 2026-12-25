@@ -34,6 +34,7 @@ window.WorldView = (() => {
     else toast(okText + (r.backup ? ' ' + t('worldBackup', r.backup) : ''));
     await A.reloadServer();
     if (window.ModsView) window.ModsView.reload();
+    window.Friends.check();
     await load(true);
   }
 
@@ -57,6 +58,7 @@ window.WorldView = (() => {
     if (!r.ok) throw new Error(r.error || (r.notes ?? []).join('; '));
     await A.reloadServer();
     if (window.ModsView) window.ModsView.reload();
+    window.Friends.check();
     const st = await guard(() => call('worldState', { server: A.S.server }));
     if (st) { W.state = st; W.server = A.S.server; }
     return { message: t('worldInstalledOn', r.name || d.mod_id, A.S.server) + (r.modBackup ? ' ' + t('worldModBackup', r.modBackup) : '') };
@@ -195,7 +197,7 @@ window.WorldView = (() => {
     await load(true);
   }
 
-  const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : n <= 0 ? '0 KB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const size = A.size;
 
   // The server under the embedded editor: its world mods, the Bunker Lift and the world itself, in one line.
   function strip(s) {

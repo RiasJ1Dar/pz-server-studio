@@ -75,6 +75,14 @@ function toast(msg, err = false) {
   toastTimer = setTimeout(() => { n.hidden = true; }, err ? 7000 : 4000);
 }
 
+const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : n <= 0 ? '0 KB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+// Errors of the page itself go to the app's log (the "Error report"); a page that keeps failing must not flood it.
+let pageErrors = 0;
+const pageError = text => { if (++pageErrors <= 20) call('pageError', { text: String(text).slice(0, 4000) }).catch(() => {}); };
+window.addEventListener('error', e => pageError(e.error?.stack || e.message));
+window.addEventListener('unhandledrejection', e => pageError(e.reason?.stack || e.reason));
+
 async function guard(fn) {
   try { return await fn(); } catch (e) { toast(e.message, true); }
 }
@@ -102,6 +110,7 @@ function applyTexts() {
   if (window.ServerStatus) window.ServerStatus.paint();
   if (window.ModNews) window.ModNews.texts();
   if (window.Welcome) window.Welcome.texts();
+  if (S.init) renderGame();
 }
 
 // ---------- start ----------
@@ -116,6 +125,7 @@ async function start() {
   applyTexts();
   if (r.server && r.server.startsWith('save:')) S.target = 'save';
   setProfile(r.profile, r.servers, r.server, r.saves);
+  renderGame();
   checkUpdate(false);
 }
 
@@ -125,6 +135,7 @@ async function checkUpdate(force) {
   let u;
   try { u = await call('updateCheck', { force }); } catch (e) { if (force) toast(e.message, true); return null; }
   S.update = u;
+  renderGame();
   if (u.checked && u.error && force) toast(u.error, true);
   else if (u.checked && !u.newer && force) toast(t('updateLatest', u.current));
   renderUpdate();
@@ -145,6 +156,18 @@ function renderUpdate() {
     el('button', { class: 'btn ghost sm', type: 'button', text: t('updateLater'), onclick: () => { localStorage.setItem('updateLater', u.latest); renderUpdate(); } }),
   );
   bar.hidden = false;
+}
+// The game was updated and this program knows only the settings of the version before (or the game is an older one).
+function renderGame() {
+  const bar = $('gameBar'), i = S.init;
+  // A newer program is offered above already: it may know the new game.
+  bar.hidden = !i.gameVersion || !i.gameDiffers || !!S.update?.newer || localStorage.getItem('gameLater') === i.gameVersion;
+  bar.replaceChildren();
+  if (bar.hidden) return;
+  bar.className = 'banner';
+  bar.append(el('span', { class: 'grow', text: t(i.gameDiffers > 0 ? 'gameNewer' : 'gameOlder', i.gameVersion, i.schemaVersion) }),
+    i.gameDiffers > 0 ? el('button', { class: 'btn sm', type: 'button', text: t('updateCheckNow'), onclick: () => checkUpdate(true) }) : '',
+    el('button', { class: 'btn ghost sm', type: 'button', text: t('gameHide'), onclick: () => { localStorage.setItem('gameLater', i.gameVersion); renderGame(); } }));
 }
 async function applyUpdate() {
   if (dirtyCount() && !confirm(t('updateConfirmDirty'))) return;
@@ -302,6 +325,7 @@ function applyState(data, keepPending = false) {
   if (window.WorldView) window.WorldView.serverChanged();
   if (window.MapView) window.MapView.serverChanged(keepPending);
   if (window.ModsView) window.ModsView.serverChanged(keepPending);
+  if (window.Friends) window.Friends.check();
   if (window.LaunchView) window.LaunchView.serverChanged();
   if (window.PlayersView) window.PlayersView.serverChanged();
   if (window.ConsoleView) window.ConsoleView.serverChanged();
@@ -673,7 +697,7 @@ function showMcp() {
     el('p', { text: t('mcpHint', exe) }),
     el('p', {}, 'Claude Code:'), el('pre', { class: 'cmd', text: cli }), copyBtn(cli),
     fold('mcpJson', false, t('mcpOther'), el('p', { class: 'hint', text: 'claude_desktop_config.json / .mcp.json' }), el('pre', { class: 'cmd', text: json }), el('div', {}, copyBtn(json))),
-    el('p', { class: 'muted', text: 'PZ Server Studio ' + S.init.version + ' · schema ' + S.init.schemaVersion }),
+    el('p', { class: 'muted', text: 'PZ Server Studio ' + S.init.version + ' · schema ' + S.init.schemaVersion + (S.init.gameVersion ? ' · ' + t('launchGameVersion', S.init.gameVersion) : '') }),
     el('div', { class: 'update-row' },
       el('button', { class: 'btn sm', type: 'button', text: t('updateCheckNow'), onclick: () => checkUpdate(true) }),
       el('label', { class: 'check' },
@@ -681,6 +705,20 @@ function showMcp() {
           onchange: e => guard(async () => { const r = await call('updateAuto', { on: e.target.checked }); if (S.update) S.update.auto = r.auto; }) }),
         ' ', el('span', { text: t('updateAuto') }))),
   );
+  $('dlg').showModal();
+}
+
+// The text is shown before it is copied: whoever sends it sees what is in it.
+async function showReport() {
+  const r = await guard(() => call('report', { server: S.server }));
+  if (!r) return;
+  $('dlgBody').replaceChildren(
+    el('h3', { text: t('reportTitle') }),
+    el('p', { class: 'hint', text: t('reportHint') }),
+    el('pre', { class: 'cmd report', id: 'reportText', tabindex: '0', text: r.text }),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn primary', type: 'button', id: 'reportCopy', onclick: () => guard(async () => { await call('copy', { text: r.text }); toast(t('copied')); }) }, icon('save'), el('span', { text: t('reportCopy') })),
+      el('button', { class: 'btn', type: 'button', text: t('reportIssues'), onclick: () => window.open(r.issues, '_blank') })));
   $('dlg').showModal();
 }
 
@@ -764,6 +802,7 @@ $('moreMenu').addEventListener('beforetoggle', e => {
   $('moreMenu').style.right = (document.documentElement.clientWidth - r.right) + 'px';
 });
 $('moreMenu').addEventListener('click', e => { if (e.target.closest('button')) $('moreMenu').hidePopover(); });
+$('reportBtn').addEventListener('click', showReport);
 $('mcpBtn').addEventListener('click', showMcp);
 let searchTimer = 0;
 $('search').addEventListener('input', e => {
@@ -777,7 +816,7 @@ document.addEventListener('keydown', e => {
 });
 
 window.App = {
-  S, call, t, el,
+  S, call, t, el, size,
   optionName: (kind, key) => S.byId.get(kind + ':' + key)?.name ?? key,
   icon, toast, guard, updateSave, fold, folds: FOLDS, tabs, picked: TABS, redraw, $, showView, confirmLeave, dirtyCount, paintSaveHint,
   // A preset's values as unsaved changes (checked by the program already); returns how many options change.

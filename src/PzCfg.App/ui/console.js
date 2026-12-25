@@ -27,6 +27,8 @@ window.ConsoleView = (() => {
     const server = A.S.server;
     const lg = await loadLog();
     if (server !== A.S.server || !window.ServerStatus.state) return;
+    // It has just stopped or come back: what the start script made of a crash is written a moment later.
+    if (C.server === server && C.state && C.state.running !== window.ServerStatus.state.running) setTimeout(() => window.LaunchView.refresh(), 2500);
     C.server = server;
     C.state = window.ServerStatus.state;
     C.slog = lg ?? C.slog;
@@ -148,7 +150,7 @@ window.ConsoleView = (() => {
     return panel(t(todo?.length ? 'srvNotReady' : 'srvReady'),
       ...(todo ?? []).map(x => el('div', { class: 'todo' }, el('span', { text: x.text }),
         el('button', { class: 'btn sm', type: 'button', onclick: window.LaunchView.open }, el('span', { text: t('srvFix') })))),
-      todo?.length ? null : el('p', { class: 'hint', text: t('srvReadyHint') }), rconRow(s));
+      todo?.length ? null : el('p', { class: 'hint', text: t('srvReadyHint') }), window.LaunchView.crashNote(), rconRow(s), window.Friends.reminder());
   }
 
   // Who plays, a message to them, saving the world.
@@ -188,7 +190,7 @@ window.ConsoleView = (() => {
   }
 
   return {
-    show: () => guard(() => ensure(true)),
+    show: () => { window.Friends.check(); return guard(() => ensure(true)); },
     polled,
     quit: () => { C.server = A.S.server; return run('quit', {}, t('rcQuitting')); },
     serverChanged: () => { C.state = null; C.log = []; if (A.S.view === 'server') guard(() => ensure(true)); },

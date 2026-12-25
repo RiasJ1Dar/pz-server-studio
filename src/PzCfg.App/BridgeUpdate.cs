@@ -30,6 +30,7 @@ public sealed partial class Bridge
         if (u.Error is null)
         {
             _settings.UpdateCheckedAt = DateTime.UtcNow;
+            _settings.TakeShared();
             _settings.Save();
         }
         _update = u;
@@ -45,6 +46,7 @@ public sealed partial class Bridge
     private JsonObject UpdateAuto(JsonObject p)
     {
         _settings.UpdateCheck = p["on"]!.GetValue<bool>();
+        _settings.TakeShared();
         _settings.Save();
         return new JsonObject { ["auto"] = _settings.UpdateCheck };
     }

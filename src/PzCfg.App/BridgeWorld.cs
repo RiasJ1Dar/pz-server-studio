@@ -444,6 +444,7 @@ public sealed partial class Bridge
         var (dir, known) = WorldEditorApp.NormalizeWork(p["dir"]!.GetValue<string>());
         if (!Directory.Exists(dir)) throw new InvalidOperationException(Texts.Error(new ValueError("world.noWork", dir)));
         _settings.WorldEditorWork = dir;
+        _settings.TakeShared();
         _settings.Save();
         var modsDir = await RestartEditorAsync();
         return new JsonObject { ["dir"] = dir, ["known"] = known, ["work"] = _editorWork, ["modsDir"] = modsDir };
@@ -466,6 +467,7 @@ public sealed partial class Bridge
         var key = (p["key"]?.GetValue<string>() ?? "").Trim();
         if (key.Length > 4096 || key.Any(c => c is < '!' or > '~')) throw new InvalidOperationException(Texts.Error(new ValueError("world.badKey")));
         _settings.MapillaryKey = key.Length == 0 ? null : Secret.Protect(key);
+        _settings.TakeShared();
         _settings.Save();
         await RestartEditorAsync();
         return new JsonObject { ["saved"] = key.Length > 0 };
@@ -483,6 +485,7 @@ public sealed partial class Bridge
         if (chosen is null) return null;
         if (!WorldEditorApp.IsEditor(chosen)) throw new InvalidOperationException(Texts.Error(new ValueError("world.notEditor")));
         _settings.WorldEditorDir = chosen;
+        _settings.TakeShared();
         _settings.Save();
         return WorldState(server);
     }

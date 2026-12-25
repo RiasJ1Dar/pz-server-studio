@@ -29,6 +29,15 @@ public static class GameVersionReader
         return null;
     }
 
+    /// <summary>"42.23.0-RC4" as 42.23.0; null when it is not a version.</summary>
+    public static Version? Parse(string? text)
+    {
+        if (text is null) return null;
+        var n = 0;
+        while (n < text.Length && (char.IsAsciiDigit(text[n]) || text[n] == '.')) n++;
+        return ModLocator.ParseGameVersion(text[..n], 0);
+    }
+
     public static string? FromJar(string jar)
     {
         DateTime stamp;

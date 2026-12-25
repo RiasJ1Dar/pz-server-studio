@@ -150,7 +150,14 @@ public sealed class PzTools(McpContext ctx)
                 servers = ws.Servers(),
                 saves = SaveGames.List(ws.ProfileDir).Select(g => new { id = g.Id, mode = g.Mode, name = g.Name, lastPlayed = g.LastPlayed.ToString("yyyy-MM-dd HH:mm"), mods = g.Mods }),
                 gameDir = ws.GameDir,
+                gameVersion = ws.InstalledGame,
                 schemaVersion = ws.Schema.GameVersion,
+                schemaNote = ws.GameVersion.CompareTo(ws.SchemaVersion) switch
+                {
+                    > 0 => "The installed game is newer than the settings this program knows: options the game added since are missing here (the program leaves lines it does not know as they are). A newer version of this program may have them.",
+                    < 0 => "The installed game is older than the settings this program knows: some options do not exist in it yet.",
+                    _ => null,
+                },
                 note = "Changes take effect on the next server start. The server rewrites these files when it starts.",
             });
         }
@@ -226,14 +233,32 @@ public sealed class PzTools(McpContext ctx)
     [Description("Gives a stopped server a new name together with its world, players' database and this program's backups (the game's own rename would leave the world behind). The settings are backed up first.")]
     public string RenameServer([Description("Current name")] string from, [Description("New name")] string to)
     {
-        lock (ctx.Gate) return Manage(() => new { ok = true, server = to, backup = ServerManage.Rename(ctx.Workspace.ProfileDir, from, to), servers = ctx.Workspace.Servers() });
+        lock (ctx.Gate) return Manage(() =>
+        {
+            var backup = ServerManage.Rename(ctx.Workspace.ProfileDir, from, to);
+            Renamed(from, to);
+            return new { ok = true, server = to, backup, servers = ctx.Workspace.Servers() };
+        });
     }
 
     [McpServerTool(Name = "delete_server", Destructive = true)]
     [Description("Takes a stopped server off the list. Nothing is deleted for good: its settings files (and with world=true its world and players' database) move to <profile>\\pzcfg-backups\\_deleted\\<name>-<time>; moving them back restores it.")]
     public string DeleteServer([Description("Server name")] string name, [Description("Also move its world and players' database aside")] bool world = false)
     {
-        lock (ctx.Gate) return Manage(() => new { ok = true, movedTo = ServerManage.Delete(ctx.Workspace.ProfileDir, name, world), servers = ctx.Workspace.Servers() });
+        lock (ctx.Gate) return Manage(() =>
+        {
+            var movedTo = ServerManage.Delete(ctx.Workspace.ProfileDir, name, world);
+            Renamed(name, null);
+            return new { ok = true, movedTo, servers = ctx.Workspace.Servers() };
+        });
+    }
+
+    private void Renamed(string from, string? to)
+    {
+        CrashRestart.Forget(ctx.Workspace.ProfileDir, from);
+        var settings = Settings.Load();
+        settings.ServerRenamed(from, to);
+        settings.Save();
     }
 
     private string WorldOp(Func<object> f)
@@ -765,6 +790,50 @@ public sealed class PzTools(McpContext ctx)
             settings.Save();
             return Json(new { ok = true, server = cfg.Name, restart = plan, next = ServerRestart.Next(DateTime.Now, ServerRestart.ParseTimes(plan.Times)), rconBackup = r.BackupDir,
                 note = "Takes effect on the next start_server (the start script is written then)." });
+        }
+    }
+
+    [McpServerTool(Name = "set_crash_restart", Destructive = false)]
+    [Description("Whether the start script of a dedicated server (start_server) starts it again after a crash, i.e. when it ends with an exit code other than 0. " +
+                 "At most 3 times an hour, then it is left stopped. A server told to quit stays stopped. Off by default. Takes effect on the next start_server. Not for a server hosted from the game.")]
+    public string SetCrashRestart([Description("true = start it again after a crash")] bool on, [Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var settings = Settings.Load();
+            settings.SetStartsAfterCrash(cfg.Name, on);
+            settings.Save();
+            return Json(new { ok = true, server = cfg.Name, on, last = CrashRestart.Last(CrashRestart.LogPath(cfg.ProfileDir, cfg.Name)),
+                note = "Takes effect on the next start_server (the start script is written then)." });
+        }
+    }
+
+    [McpServerTool(Name = "pack_friend_mods", Destructive = false)]
+    [Description("Mods of a server that are not in the Workshop (a map from the world editor, a home-made mod) do not reach the players by themselves: without the folder the game refuses to join. " +
+                 "Writes a zip with those mods and a note for the players on where to put them (their Zomboid\\mods). Needed again whenever such a mod changes. Without a path only lists them; state: none, new (no archive yet), old (they changed after the last one), ready, off (the user wants no reminders).")]
+    public string PackFriendMods([Description("Full path of the zip to write; must not exist yet. Omit to only list the mods")] string? path = null,
+        [Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var ws = ctx.Workspace;
+            var mods = FriendMods.Of(ws.AllMods(refresh: true), cfg.Ini.Get("Mods"));
+            var settings = Settings.Load();
+            var full = path is null ? null : Path.GetFullPath(path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? path : path + ".zip");
+            FriendModSet set;
+            if (full is null) set = FriendMods.Scan(mods);
+            else
+            {
+                if (File.Exists(full)) throw new McpException("The file exists already: " + full);
+                try { set = Bridge.PackFriendMods(ws, mods, cfg.Name, full); }
+                catch (InvalidOperationException ex) when (ex.Message == "friends.none") { throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message))); }
+                settings.SetFriendPack(cfg.Name, new FriendPack(set.Stamp, DateTime.Now, full));
+                settings.Save();
+            }
+            return Json(new { ok = true, server = cfg.Name, state = FriendMods.State(set, settings.FriendPack(cfg.Name)), path = full,
+                mods = set.Mods.Select(m => new { id = m.Id, name = m.Name, folder = m.Folder, files = m.Files, bytes = m.Bytes }) });
         }
     }
 

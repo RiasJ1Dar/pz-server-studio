@@ -196,6 +196,8 @@ window.ModsView = (() => {
     });
     main.append(ol);
 
+    main.append(window.Friends.note(null, dirty()) ?? '');
+
     // What the app fills in by itself.
     const auto = A.fold('modsAuto', false, [t('modsAuto'), el('span', { class: 'muted', text: 'WorkshopItems, Map' })],
       el('div', {}, el('code', { text: 'WorkshopItems' })), el('code', { class: 'val', text: p.workshopItems || '—' }),
@@ -221,7 +223,7 @@ window.ModsView = (() => {
   function render() { renderSide(); renderMain(); }
 
   return {
-    show: () => guard(() => ensure()),
+    show: () => { window.Friends.check(); return guard(() => ensure()); },
     serverChanged: keepPending => {
       if (keepPending && M.server === A.S.server && dirty()) return;
       M.state = null; M.server = null; A.S.modsDirty = false;
@@ -241,6 +243,7 @@ window.ModsView = (() => {
         return false;
       }
       setState(r.state);
+      window.Friends.check();
       toast(t('modsSaved', r.backup ?? '—') + (r.copied.length ? ' · ' + t('modsCopied', r.copied.length) : ''));
       return true;
     },

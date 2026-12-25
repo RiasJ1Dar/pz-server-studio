@@ -18,7 +18,8 @@ public static class Launcher
         MemoryGb: Math.Clamp(memoryGb ?? s.MemoryGb ?? DedicatedServer.DefaultMemoryGb(), 1, 64),
         UpdateServer: updateServer ?? s.UpdateServer ?? true,
         Restart: server is not null ? s.Restarts?.GetValueOrDefault(server) : null,
-        Lang: s.Lang);
+        Lang: s.Lang,
+        AfterCrash: server is not null && s.StartsAfterCrash(server));
 
     /// <summary>The start script of a server: &lt;profile&gt;\pzcfg-launch\&lt;server&gt;.bat.</summary>
     public static string ScriptPath(string profile, string server) => Path.Combine(profile, "pzcfg-launch", server + ".bat");
@@ -81,9 +82,24 @@ public static class Launcher
             var texts = AppTexts.Load(o.Lang ?? settings.Lang ?? "uk");
             var plan = new RestartPlan((o.At ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
                 (o.Warn ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(w => int.TryParse(w, out var m) ? m : 0).Where(m => m > 0).ToList());
+            // Only the server it was started for: after a crash the script starts another one, with a helper of its own.
+            int? pid = null;
+            var mine = Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var helper = CrashRestart.HelperPath(ws.ProfileDir, server);
+            Directory.CreateDirectory(Path.GetDirectoryName(helper)!);
+            File.WriteAllText(helper, mine);
+            bool Running()
+            {
+                // A server that crashed before this helper saw it: the one running now has a newer helper.
+                try { if (File.Exists(helper) && File.ReadAllText(helper).Trim() != mine) return false; }
+                catch (IOException) { }
+                var pids = ServerProcess.Find(ws.ProfileDir, server);
+                pid ??= pids.Count > 0 ? pids[0] : null;
+                return pid is { } p && pids.Contains(p);
+            }
             var host = new ServerRestart.Host
             {
-                Running = () => ServerProcess.Find(ws.ProfileDir, server).Count > 0,
+                Running = Running,
                 Rcon = cmd => RconApi.RunAsync(ws.Open(server), cmd),
                 WarnText = m => texts.App("restartWarn", m),
                 NowText = texts.App("restartNow"),
@@ -95,6 +111,37 @@ public static class Launcher
         catch (Exception ex)
         {
             Log("Restart helper: " + ex.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// PzServerConfig.exe --crashed --code &lt;n&gt; --profile &lt;dir&gt; --server &lt;name&gt;: what the start script asks after the server ended, when
+    /// it may be started again after a crash. Returns <see cref="CrashRestart.RestartCode"/> for "start it again".
+    /// </summary>
+    public static int RunCrashed(CliOptions o)
+    {
+        AttachConsole(-1);
+        var output = Console.Out;
+        try
+        {
+            if (o.Profile is null || o.Server is null || o.Code is not { } code) throw new InvalidOperationException("--profile, --server and --code are needed");
+            var log = CrashRestart.LogPath(o.Profile, o.Server);
+            var end = CrashRestart.Ended(log, code, DateTime.Now);
+            if (end.What != "stopped")
+            {
+                output.WriteLine($"[PZ Server Studio] The server ended with code {code}: a crash. " + (end.What == "restarted"
+                    ? $"Starting it again in 15 s ({CrashRestart.Recent(log, end.At)} of at most {CrashRestart.Max} an hour)..."
+                    : $"It crashed too often ({CrashRestart.Max} restarts within an hour), so it is not started again. See its log."));
+                output.Flush();
+            }
+            return end.What == "restarted" ? CrashRestart.RestartCode : 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("crashed", ex);
+            output.WriteLine("[PZ Server Studio] " + ex.Message);
+            output.Flush();
             return 1;
         }
     }

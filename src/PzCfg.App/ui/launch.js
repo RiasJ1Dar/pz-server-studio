@@ -16,8 +16,10 @@ window.LaunchView = (() => {
   async function ensure(force = false) {
     if (!A.S.server) { L.state = null; render(); return; }
     if (!force && L.state && L.server === A.S.server) { render(); return; }
+    const before = L.state, seq = L.seq = (L.seq ?? 0) + 1;
     const st = await guard(() => call('launch', { server: A.S.server }));
-    if (!st) return;
+    // A setting changed (or another reading began) meanwhile: this answer is older than what is shown.
+    if (!st || seq !== L.seq || L.state !== before) return;
     L.server = A.S.server;
     L.state = st;
     render();
@@ -138,7 +140,7 @@ window.LaunchView = (() => {
   function draw(main) {
     const s = L.state;
     const box = el('div', { class: 'launch-grid' });
-    const about = !s ? '' : s.installOk ? [s.serverInfo?.version, t('launchMemoryShort', s.memoryGb), s.restart ? t('launchRestartShort', s.restart.times.join(', ')) : null].filter(Boolean).join(' · ') : t('launchNoServer');
+    const about = !s ? '' : s.installOk ? [s.serverInfo?.version, t('launchMemoryShort', s.memoryGb), s.restart ? t('launchRestartShort', s.restart.times.join(', ')) : null, s.crash.on ? t('launchCrashShort') : null].filter(Boolean).join(' · ') : t('launchNoServer');
     main.append(A.fold('launch', false, [t('launchTitle'), el('span', { class: 'muted', text: about })], el('p', { class: 'hint', text: t('launchIntro') }), box));
     fill(box, s);
   }
@@ -245,10 +247,21 @@ window.LaunchView = (() => {
     warn.addEventListener('change', () => { if (r) save(true); });
     const next = r ? nextRestart(r.times) : null;
     return panel(t('launchRestart'),
+      check(t('launchCrashOn'), s.crash.on, v => set({ crash: v }), t('launchCrashHint', s.crash.max)),
+      s.crash.on && s.crash.last && s.crash.last.what !== 'stopped' ? el('p', { class: 'hint', text: t(s.crash.last.what === 'gaveup' ? 'launchCrashGaveUp' : 'launchCrashLast', when(s.crash.last.at), s.crash.last.code) }) : null,
       check(t('launchRestartOn'), !!r, v => save(v), t('launchRestartHint')),
       r ? el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartTimes') }), times) : null,
       r ? el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartWarn') }), warn) : null,
       next ? el('p', { class: 'hint', text: t('launchRestartNext', next) }) : null);
+  }
+
+  const when = at => new Date(at).toLocaleString(A.S.lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  // On the page of a stopped server: it crashed again and again and was left stopped.
+  function crashNote() {
+    const last = L.server === A.S.server && L.state?.crash.on ? L.state.crash.last : null;
+    return last?.what === 'gaveup' && Date.now() - new Date(last.at) < 7 * 864e5
+      ? el('div', { class: 'banner err', id: 'crashNote', text: t('srvGaveUp', when(last.at), L.state.crash.max) }) : null;
   }
 
   function nextRestart(times) {
@@ -277,10 +290,11 @@ window.LaunchView = (() => {
 
   const $ = id => document.getElementById(id);
   return {
-    show: () => guard(() => ensure()),
+    show: () => { if (L.state && L.server === A.S.server) render(); return guard(() => ensure(true)); },
+    refresh: () => guard(() => ensure(true)),
     serverChanged: () => { L.state = null; L.result = null; L.log = []; if (A.S.view === 'server') guard(() => ensure(true)); },
     texts: () => render(),
-    startBlocked, todo, open,
+    startBlocked, todo, open, crashNote,
     start: () => script(true),
     _state: L,
   };

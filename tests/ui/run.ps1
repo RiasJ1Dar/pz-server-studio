@@ -20,6 +20,9 @@ $runs = foreach ($t in $tests) {
     $dir = Join-Path $Out $t.BaseName
     New-Item -ItemType Directory -Force $dir | Out-Null
     Copy-Item (Join-Path $PSScriptRoot 'profile') $dir -Recurse -Force
+    # What only one test needs in its profile lies in profile-<test>.
+    $own = Join-Path $PSScriptRoot "profile-$($t.BaseName)"
+    if (Test-Path $own) { Copy-Item (Join-Path $own '*') (Join-Path $dir 'profile') -Recurse -Force }
     # Only the test of the first start meets the app as a new user does.
     New-Item -ItemType Directory -Force (Join-Path $dir 'data') | Out-Null
     if ($t.BaseName -ne 'welcome') { '{"Welcomed":true}' | Set-Content (Join-Path $dir 'data\settings.json') -Encoding utf8NoBOM }

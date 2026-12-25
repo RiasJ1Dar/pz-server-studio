@@ -71,12 +71,17 @@ public sealed partial class Bridge
                 "connectCheck" => await ConnectCheckAsync(p),
                 "connectFirewall" => await ConnectFirewallAsync(p),
                 "connectRouter" => await ConnectRouterAsync(p),
-                _ => await Task.Run(() => { lock (_gate) return Dispatch(method, p); }),
+                "friendMods" => await FriendModsAsync(p),
+                "friendPack" => await FriendPackAsync(p),
+                _ => await Task.Run(() => { lock (_gate) { _settings.TakeShared(); return Dispatch(method, p); } }),
             };
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString(Catalog.Json);
         }
         catch (Exception ex)
         {
+            // Refusals with a text for the user need no stack.
+            var what = JsonNode.Parse(json)?["method"]?.GetValue<string>() ?? "?";
+            if (ex is InvalidOperationException) AppLog.Write(what, ex.Message); else AppLog.Error(what, ex);
             return new JsonObject { ["id"] = id, ["error"] = ex.Message }.ToJsonString(Catalog.Json);
         }
     }
@@ -126,6 +131,8 @@ public sealed partial class Bridge
         "rconEnable" => RconEnable(p["server"]!.GetValue<string>()),
         "serverLog" => ServerLogTail(p),
         "openLog" => OpenLog(),
+        "report" => new JsonObject { ["text"] = Report(p["server"]?.GetValue<string>()), ["issues"] = "https://github.com/RiasJ1Dar/pz-server-studio/issues" },
+        "pageError" => PageError(p),
         "worldState" => WorldState(p["server"]!.GetValue<string>()),
         "worldInstall" => WorldInstall(p),
         "worldInstallFrom" => WorldInstallFrom(p),
@@ -158,6 +165,8 @@ public sealed partial class Bridge
         ["server"] = _startServer,
         ["gameDir"] = _ws.GameDir,
         ["schemaVersion"] = _ws.Schema.GameVersion,
+        ["gameVersion"] = _ws.InstalledGame,
+        ["gameDiffers"] = _ws.GameVersion.CompareTo(_ws.SchemaVersion),
         ["exe"] = Program.ExePath,
         ["version"] = Program.AppVersion,
         ["firstRun"] = _settings.Welcomed == false,
@@ -307,12 +316,18 @@ public sealed partial class Bridge
     private JsonObject ServerRename(string from, string to) => Manage(() =>
     {
         var backup = ServerManage.Rename(_ws.ProfileDir, from, to);
+        CrashRestart.Forget(_ws.ProfileDir, from);
+        _settings.ServerRenamed(from, to);
+        _settings.Save();
         return Servers(to, new JsonObject { ["renamed"] = to, ["backup"] = backup });
     });
 
     private JsonObject ServerDelete(string name, bool world) => Manage(() =>
     {
         var dir = ServerManage.Delete(_ws.ProfileDir, name, world);
+        CrashRestart.Forget(_ws.ProfileDir, name);
+        _settings.ServerRenamed(name, null);
+        _settings.Save();
         var left = _ws.Servers();
         return Servers(left.FirstOrDefault() ?? "", new JsonObject { ["dir"] = dir });
     });
@@ -651,6 +666,12 @@ public sealed partial class Bridge
             ["script"] = script,
             ["scriptExists"] = File.Exists(script),
             ["restart"] = _settings.Restarts?.GetValueOrDefault(server) is { } rp ? ToNode(rp) : null,
+            ["crash"] = new JsonObject
+            {
+                ["on"] = _settings.StartsAfterCrash(server),
+                ["max"] = CrashRestart.Max,
+                ["last"] = CrashRestart.Last(CrashRestart.LogPath(_ws.ProfileDir, server)) is { } end ? ToNode(end) : null,
+            },
             ["rcon"] = RconApi.Settings(cfg).Password.Length > 0,
             ["updating"] = _updating,
         };
@@ -664,6 +685,7 @@ public sealed partial class Bridge
         if (p["updateServer"] is { } us) _settings.UpdateServer = us.GetValue<bool>();
         if (p["steam"] is { } st) _settings.SteamMode = st.GetValue<bool>();
         if (p.ContainsKey("memoryGb")) _settings.MemoryGb = p["memoryGb"]?.GetValue<int>();
+        if (p["crash"] is { } cr) _settings.SetStartsAfterCrash(p["server"]!.GetValue<string>(), cr.GetValue<bool>());
         if (p.ContainsKey("restart")) SetRestart(p["server"]!.GetValue<string>(), p["restart"] as JsonObject);
         _settings.Save();
         _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
@@ -719,6 +741,7 @@ public sealed partial class Bridge
         var exe = await DedicatedServer.DownloadSteamCmdAsync(DedicatedServer.DefaultSteamCmdDir);
         lock (_gate)
         {
+            _settings.TakeShared();
             _settings.SteamCmd = exe;
             _settings.Save();
         }
@@ -807,6 +830,7 @@ public sealed partial class Bridge
             {
                 if (r.Ok && installInto is not null)
                 {
+                    _settings.TakeShared();
                     _settings.ServerInstall = installInto;
                     _settings.Save();
                     _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
@@ -938,6 +962,10 @@ public sealed class Settings
     public int? MemoryGb { get; set; }
     /// <summary>Scheduled restarts per server name (the start script of that server runs the helper).</summary>
     public Dictionary<string, RestartPlan>? Restarts { get; set; }
+    /// <summary>Servers the start script starts again after a crash (<see cref="CrashRestart"/>).</summary>
+    public List<string>? AfterCrash { get; set; }
+    /// <summary>The last archive of mods for friends per server name (<see cref="FriendMods"/>).</summary>
+    public Dictionary<string, FriendPack>? FriendPacks { get; set; }
     /// <summary>The world editor's folder (worldeditor.py); null = found next to this app's "apps" folder.</summary>
     public string? WorldEditorDir { get; set; }
     /// <summary>The embedded world editor's work folder (PZWE_ZOMBOID_ROOT); null = found (see EmbeddedEditor.WorkDir).</summary>
@@ -950,6 +978,38 @@ public sealed class Settings
     /// <summary>False until the first-start window was seen; null = settings from before there was one.</summary>
     public bool? Welcomed { get; set; }
 
+    public bool StartsAfterCrash(string server) => AfterCrash?.Contains(server, StringComparer.OrdinalIgnoreCase) == true;
+
+    public void SetStartsAfterCrash(string server, bool on)
+    {
+        AfterCrash = (AfterCrash ?? []).Where(s => !s.Equals(server, StringComparison.OrdinalIgnoreCase)).Concat(on ? [server] : []).ToList();
+        if (AfterCrash.Count == 0) AfterCrash = null;
+    }
+
+    public FriendPack? FriendPack(string server) => Value(FriendPacks, server);
+
+    public void SetFriendPack(string server, FriendPack pack) => (FriendPacks = Without(FriendPacks, server))[server] = pack;
+
+    /// <summary>What is kept by a server's name goes along with its new one, or away with the server (<paramref name="to"/> null).</summary>
+    public void ServerRenamed(string from, string? to)
+    {
+        var (restart, crash, pack) = (Value(Restarts, from), StartsAfterCrash(from), FriendPack(from));
+        if (Restarts is not null) Restarts = Without(Restarts, from);
+        if (FriendPacks is not null) FriendPacks = Without(FriendPacks, from);
+        SetStartsAfterCrash(from, false);
+        if (to is null) return;
+        if (restart is not null) Restarts![to] = restart;
+        if (pack is not null) FriendPacks![to] = pack;
+        if (crash) SetStartsAfterCrash(to, true);
+    }
+
+    // Read back from the file, a dictionary tells capitals apart; Windows' file names do not.
+    private static T? Value<T>(Dictionary<string, T>? d, string server) where T : class =>
+        d?.FirstOrDefault(x => x.Key.Equals(server, StringComparison.OrdinalIgnoreCase)).Value;
+
+    private static Dictionary<string, T> Without<T>(Dictionary<string, T>? d, string server) =>
+        new((d ?? []).Where(x => !x.Key.Equals(server, StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+
     private static string FilePath => Path.Combine(AppPaths.Data, "settings.json");
 
     /// <summary>Settings of a newer version of the app: an older copy must not drop them when it saves.</summary>
@@ -959,4 +1019,19 @@ public sealed class Settings
     public static Settings Load() => SettingsFile.Read<Settings>(FilePath) ?? new Settings { Welcomed = false };
 
     public void Save() => SettingsFile.Write(FilePath, this);
+
+    private DateTime _read;
+
+    /// <summary>
+    /// What another copy of the app (an AI client's MCP server) may have changed since: the window keeps its settings in memory
+    /// and writes all of them, so without this it would undo a schedule, a crash restart or an archive set over there.
+    /// </summary>
+    public void TakeShared()
+    {
+        var at = File.GetLastWriteTimeUtc(FilePath);
+        if (at == _read) return;
+        if (SettingsFile.Read<Settings>(FilePath) is not { } now) return;
+        _read = at;
+        (Restarts, AfterCrash, FriendPacks) = (now.Restarts, now.AfterCrash, now.FriendPacks);
+    }
 }

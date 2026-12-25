@@ -283,6 +283,8 @@ window.PlayersView = (() => {
       if (!r.routerFound) tips.push(t('connectTipNoUpnp', r.ports.map(x => x.port).join(', ')));
       if (!r.dedicatedSteam) tips.push(t('connectTipNoSteam'));
       if (tips.length) kids.push(el('ul', { class: 'connect-tips' }, ...tips.map(x => el('li', { text: x }))));
+      const mods = window.Friends.note(() => paint(r));
+      if (mods) kids.push(mods);
       const busy = async (method, btn) => {
         btn.disabled = true;
         const res = await guard(() => call(method, { server }));
@@ -302,7 +304,7 @@ window.PlayersView = (() => {
       if (r.ports.some(x => x.firewall === 'missing')) kids.push(el('p', { class: 'hint' }, el('span', { text: t('connectFwManual') + ' ' }), el('code', { class: 'mono connect-cmd', text: r.command })));
       body.replaceChildren(...kids.filter(Boolean));
     };
-    const run = async () => { paint(null); const r = await guard(() => call('connectCheck', { server })); if (r) { paint(r); P.connect = r; } };
+    const run = async () => { paint(null); await window.Friends.check(); const r = await guard(() => call('connectCheck', { server })); if (r) { paint(r); P.connect = r; } };
     dlg.classList.add('wide');
     dlg.addEventListener('close', () => dlg.classList.remove('wide'), { once: true });
     dlg.showModal();

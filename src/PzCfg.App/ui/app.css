@@ -210,8 +210,8 @@ input[type=number] { -moz-appearance: textfield; }
 .link:hover { text-decoration: underline; }
 
 /* ---------- banners & toast ---------- */
-#updateBar { margin: var(--s3) var(--s4) 0; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
-#updateBar .grow { flex: 1; min-width: 200px; }
+#updateBar, #gameBar { margin: var(--s3) var(--s4) 0; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+#updateBar .grow, #gameBar .grow { flex: 1; min-width: 200px; }
 .update-row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 #banners { padding: 0 var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
 #banners:not(:empty) { padding-top: var(--s3); }
@@ -449,6 +449,9 @@ details.panel.fold { display: block; }
 .banner.fold > .btn { margin-top: var(--s2); }
 .fold > .hint { margin-bottom: 10px; }
 .todo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.friends p { margin: 0 0 6px; }
+.todo > span:first-child { min-width: 0; }
+.todo > .row { flex: none; }
 .todo + .todo { border-top: 1px solid var(--line); padding-top: 8px; }
 .launch-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
 .launch-grid > .panel { background: transparent; }

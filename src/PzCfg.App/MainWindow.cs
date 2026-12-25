@@ -48,6 +48,9 @@ public sealed class MainWindow : Window
         };
     }
 
+    /// <summary>The error report (see <see cref="ErrorReport"/>).</summary>
+    public string Report() => _bridge.Report();
+
     private static bool HiddenTest => Environment.GetEnvironmentVariable("PZCFG_UITEST_HIDDEN") == "1";
 
     private async Task InitAsync()

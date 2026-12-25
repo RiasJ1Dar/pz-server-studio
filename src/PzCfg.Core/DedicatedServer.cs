@@ -13,7 +13,8 @@ public sealed record LaunchOptions(
     int MemoryGb = 8,
     bool UpdateServer = true,
     RestartPlan? Restart = null,
-    string? Lang = null);
+    string? Lang = null,
+    bool AfterCrash = false);
 
 /// <summary>One Workshop item after a steamcmd run.</summary>
 public sealed record WorkshopItemResult(string Id, bool Ok, string? Message);
@@ -253,6 +254,9 @@ public static class DedicatedServer
     /// <summary>A command line for cmd.exe: arguments quoted when they need it.</summary>
     public static string Quote(string a) => a.Length > 0 && a.IndexOfAny([' ', '\t', '"', '&', '(', ')', '^', ';', ',']) < 0 ? a : "\"" + a.Replace("\"", "\\\"") + "\"";
 
+    // By its full path: with Git or Cygwin in PATH, "timeout" is another program, which ends at once.
+    private const string Wait = "\"%SystemRoot%\\System32\\timeout.exe\"";
+
     /// <summary>
     /// A .bat that updates the Workshop mods with steamcmd (reading WorkshopItems= at run time through the app) and starts the server.
     /// </summary>
@@ -270,8 +274,10 @@ public static class DedicatedServer
         {
             sb.Append("rem Restarts at ").Append(string.Join(", ", o.Restart.Times)).Append(": the helper quits the server and leaves ")
               .Append(Path.GetFileName(flag)).Append("; then this script starts it again.").Append(nl);
-            sb.Append(":loop").Append(nl);
         }
+        if (o.AfterCrash)
+            sb.Append("rem After a crash (an exit code other than 0) the server is started again, at most ").Append(CrashRestart.Max).Append(" times an hour.").Append(nl);
+        if (o.Restart is not null || o.AfterCrash) sb.Append(":loop").Append(nl);
         // The server itself is updated only where steamcmd installed it: Steam keeps a Steam library's copy current.
         var updateServer = o.UpdateServer && !ServerInstall.Manifest(o.InstallDir, ServerAppId).SteamLibrary;
         if (o.UpdateMods || updateServer)
@@ -296,12 +302,21 @@ public static class DedicatedServer
         }
         sb.Append("cd /d ").Append(Quote(o.InstallDir)).Append(nl);
         sb.Append(Quote(java)).Append(' ').Append(string.Join(' ', JavaArgs(profile, server, o.Steam, o.MemoryGb).Select(Quote))).Append(nl);
+        if (o.AfterCrash) sb.Append("set \"PZCFG_CODE=%errorlevel%\"").Append(nl);
         if (o.Restart is not null)
         {
             sb.Append("if exist ").Append(Quote(flag)).Append(" (").Append(nl);
             sb.Append("  del ").Append(Quote(flag)).Append(nl);
             sb.Append("  echo [PZ Server Studio] Scheduled restart: starting the server again in 10 s...").Append(nl);
-            sb.Append("  timeout /t 10 /nobreak >nul").Append(nl);
+            sb.Append($"  {Wait} /t 10 /nobreak >nul").Append(nl);
+            sb.Append("  goto loop").Append(nl);
+            sb.Append(')').Append(nl);
+        }
+        if (o.AfterCrash)
+        {
+            sb.Append(Quote(appExe)).Append(" --crashed --code %PZCFG_CODE% --profile ").Append(Quote(profile)).Append(" --server ").Append(Quote(server)).Append(nl);
+            sb.Append("if \"%errorlevel%\"==\"").Append(CrashRestart.RestartCode).Append("\" (").Append(nl);
+            sb.Append($"  {Wait} /t 15 /nobreak >nul").Append(nl);
             sb.Append("  goto loop").Append(nl);
             sb.Append(')').Append(nl);
         }
