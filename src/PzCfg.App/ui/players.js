@@ -62,13 +62,13 @@ window.PlayersView = (() => {
         el('td', { class: 'mono', text: p.steamId ?? '—' }),
         el('td', { class: 'muted', text: p.lastConnection ?? t('plNever') }),
         el('td', { class: 'actions' },
-          el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: t('plSetPassword'), onclick: () => {
+          el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: t('plSetPassword'), 'data-tip': 'tipPassword', onclick: () => {
             const pw = window.prompt(t('plNewPassword', p.username));
             if (pw) act('setPassword', { username: p.username, password: pw });
           } }),
-          el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: isBanned ? t('plUnban') : t('plBan'),
+          el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: isBanned ? t('plUnban') : t('plBan'), 'data-tip': isBanned ? 'tipUnban' : 'tipBan',
             onclick: () => act('banPlayer', { username: p.username, ban: !isBanned }) }),
-          el('button', { class: 'btn ghost sm danger', type: 'button', disabled: ro, text: t('plRemove'), onclick: () => {
+          el('button', { class: 'btn ghost sm danger', type: 'button', disabled: ro, text: t('plRemove'), 'data-tip': 'tipRemovePlayer', onclick: () => {
             if (window.confirm(t('plRemoveConfirm', p.username))) act('removePlayer', { username: p.username });
           } })));
     });
@@ -291,9 +291,9 @@ window.PlayersView = (() => {
         btn.disabled = false;
         if (res) { paint(res); toast(t('connectDone')); }
       };
-      const fwBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectFwAdd'), title: r.command });
+      const fwBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectFwAdd'), 'data-tip': 'tipFirewall' });
       fwBtn.onclick = () => { if (window.confirm(t('connectFwConfirm', r.command))) busy('connectFirewall', fwBtn); };
-      const rtBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectRtAdd') });
+      const rtBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectRtAdd'), 'data-tip': 'tipRouter' });
       rtBtn.onclick = () => { if (window.confirm(t('connectRtConfirm', r.routerName ?? '', r.lanIps[0] ?? ''))) busy('connectRouter', rtBtn); };
       const again = el('button', { class: 'btn sm ghost', type: 'button' }, icon('refresh'), el('span', { text: t('connectAgain') }));
       again.onclick = () => run();
@@ -318,7 +318,7 @@ window.PlayersView = (() => {
 
   function draw(main) {
     const s = P.state;
-    const connect = !A.S.server ? null : el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, icon('plug'), el('span', { text: t('connectOpen') }));
+    const connect = !A.S.server ? null : el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', 'data-tip': 'tipConnect', onclick: () => showConnect() }, icon('plug'), el('span', { text: t('connectOpen') }));
     const about = () => A.fold('plAbout', false, t('plAbout'), el('p', { class: 'hint', text: t('plIntro') }), el('code', { class: 'path', text: s.path }));
     if (!s) {
       if (P.error) main.append(el('div', { class: 'banner err' }, el('span', { text: t('plReadFailed', P.error) }),

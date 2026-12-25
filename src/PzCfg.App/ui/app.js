@@ -95,10 +95,11 @@ function applyTexts() {
   paintMode();
   paintTarget();
   document.title = t('title');
-  for (const [id, key] of [['moreBtn', 'srvMore'], ['discard', 'discard'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
+  for (const [id, key] of [['moreBtn', 'srvMore'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
     $(id).title = t(key);
     $(id).setAttribute('aria-label', t(key));
   }
+  $('discard').setAttribute('aria-label', t('discard'));
   applyTheme();
   updateSave();
   if (window.WorldView) window.WorldView.texts();
@@ -191,7 +192,7 @@ function applyTheme() {
   const b = $('themeBtn');
   b.querySelector('use').setAttribute('href', th === 'dark' ? '#i-moon' : th === 'light' ? '#i-sun' : '#i-monitor');
   const label = t(th === 'dark' ? 'themeDark' : th === 'light' ? 'themeLight' : 'themeSystem');
-  b.title = label;
+  b.dataset.tipHead = label;
   b.setAttribute('aria-label', label);
   if (window.MapView) window.MapView.redraw();
 }
@@ -255,6 +256,7 @@ function showView(v) {
   if (S.view === 'server' && window.LaunchView) window.LaunchView.show();
   if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
   if (S.view === 'server' && window.ConsoleView) window.ConsoleView.show();
+  if (window.Tips) { window.Tips.hide(); window.Tips.visit(S.view); }
 }
 
 function setProfile(profile, servers, preferred, saves) {
@@ -296,8 +298,8 @@ function paintTarget() {
     b.setAttribute('aria-checked', on ? 'true' : 'false');
     b.title = t(b.dataset.target === 'save' ? 'targetSaveHint' : 'targetServerHint');
   }
-  $('server').title = t(S.target === 'save' ? 'saveLabel' : 'server');
-  $('server').setAttribute('aria-label', $('server').title);
+  $('server').setAttribute('aria-label', t(S.target === 'save' ? 'saveLabel' : 'server'));
+  $('server').dataset.tip = S.target === 'save' ? 'tipSaves' : 'tipServer';
   for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save';
   $('serversBtn').hidden = $('serversBtn2').hidden = S.target === 'save';
   if (S.target === 'save' && SERVER_VIEWS.includes(S.view)) showView('settings');
@@ -513,7 +515,7 @@ function card(o, sectionLabel) {
       : o.type === 'boolean' ? (o.default === 'true' ? t('on') : t('off'))
       : (o.default === '' ? '""' : o.default);
     foot.append(el('span', {}, t('default') + ': ', el('code', { text: shown })));
-    foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), hidden: isDefault(o), 'data-reset': '1', onclick: () => resetDefault(o) }));
+    foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), 'data-tip': 'tipReset', hidden: isDefault(o), 'data-reset': '1', onclick: () => resetDefault(o) }));
   }
   if (o.status === 'missing') foot.append(el('span', { title: t('statusMissing'), text: t('missingShort') }));
   if ((o.type === 'integer' || o.type === 'double') && o.min !== undefined && o.max !== undefined)
@@ -543,7 +545,7 @@ function paintLink(o, box) {
   const other = linkedNumbers(o).filter(x => Number(shownValue(x.number)) !== Number(x.value));
   box.hidden = !other.length;
   box.replaceChildren(...(other.length ? [t('linkDiffers', other.map(x => `${x.number.name} — ${shownValue(x.number)} (${x.value})`).join('; ')), ' ',
-    el('button', { class: 'link', type: 'button', text: t('linkFix'), onclick: () => fillLinked(o) })] : []));
+    el('button', { class: 'link', type: 'button', text: t('linkFix'), 'data-tip': 'tipLinkFix', onclick: () => fillLinked(o) })] : []));
 }
 
 const validateTimers = new Map();
@@ -662,7 +664,7 @@ async function showBackups() {
         el('td', { text: b.reason }),
         el('td', { class: 'muted', text: b.files.join(', ') }),
         el('td', {}, el('button', {
-          class: 'btn sm', type: 'button', text: t('restore'),
+          class: 'btn sm', type: 'button', text: t('restore'), 'data-tip': 'tipRestore',
           onclick: async () => {
             if (!window.confirm(t('restoreConfirm', b.time))) return;
             const r = await guard(() => call('restore', { server: S.server, id: b.id }));

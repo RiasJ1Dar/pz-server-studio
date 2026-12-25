@@ -59,6 +59,7 @@ window.ServerStatus = (() => {
     const up = s.running;
     run.replaceChildren(icon(up ? 'stop' : 'play'), el('span', { text: t(up ? 'srvStop' : 'srvStart') }));
     run.classList.toggle('danger', up);
+    run.dataset.tip = up ? 'tipStop' : 'tipRun';
     run.disabled = Z.busy || ph === 'starting' && !up || ph === 'stopping';
   }
 

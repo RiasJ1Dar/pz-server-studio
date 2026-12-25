@@ -39,7 +39,7 @@ window.Friends = (() => {
 
   const cur = () => F.state && F.state.server === A.S.server && F.state.mods.length ? F.state : null;
   const day = at => new Date(at).toLocaleString(A.S.lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const button = (again, off) => el('button', { class: 'btn sm', type: 'button', disabled: F.busy || off, title: off ? t('friendsSaveFirst') : null,
+  const button = (again, off) => el('button', { class: 'btn sm', type: 'button', disabled: F.busy || off, title: off ? t('friendsSaveFirst') : null, 'data-tip': 'tipFriendsPack',
     onclick: async () => { if (await pack()) again?.(); } }, icon('download'), el('span', { text: t('friendsPack') }));
   const names = s => s.mods.map(m => m.name).join(', ');
 
@@ -60,7 +60,7 @@ window.Friends = (() => {
     if (!s || !['new', 'old'].includes(s.state)) return null;
     return el('div', { class: 'todo', id: 'friendsTodo' }, el('span', { text: s.state === 'old' ? t('friendsOld', day(s.at)) : t('friendsNew', names(s)) }),
       el('span', { class: 'row' }, button(),
-        el('button', { class: 'btn ghost sm', type: 'button', text: t('friendsOff'), onclick: () => check({ remind: false }) })));
+        el('button', { class: 'btn ghost sm', type: 'button', text: t('friendsOff'), 'data-tip': 'tipFriendsOff', onclick: () => check({ remind: false }) })));
   }
 
   return { check, note, reminder, _state: F };

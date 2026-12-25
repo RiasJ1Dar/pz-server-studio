@@ -125,11 +125,11 @@ window.WorldView = (() => {
     else status = t('worldNotInstalled');
     const acts = el('div', { class: 'row' });
     if (m.inEditor && m.built && (!m.installed || !m.upToDate))
-      acts.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, onclick: () => install(m) }, icon('download'),
+      acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'tipInstall', disabled: W.busy, onclick: () => install(m) }, icon('download'),
         el('span', { text: m.installed ? t('worldUpdate') : t('worldInstall') })));
     else if (m.installed && !m.inMods)
-      acts.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldEnable') })));
-    if (m.inEditor) acts.append(el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
+      acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'worldInstalledOff', disabled: W.busy, onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldEnable') })));
+    if (m.inEditor) acts.append(el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipEditMod', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
     return el('div', { class: 'world-mod' },
       el('div', { class: 'head' }, el('b', { text: m.name }), m.name !== m.id ? el('span', { class: 'muted mono', text: m.id }) : null, el('span', { class: 'tags' }, ...tags)),
       el('p', { class: cls, text: status }),
@@ -210,7 +210,7 @@ window.WorldView = (() => {
       if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
       else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldNewer'), onclick: () => install(m) }, el('span', { text: t('worldUpdate') })));
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
-      if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
+      if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), 'aria-label': t('worldEdit') + ': ' + m.name, onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
       // What the server's world cannot take from this mod: all of it (a world of its own, a town in place of the game's), or only its zones
       const lacks = m.inMods ? m.newWorld ?? [] : [];
       if (lacks.length) chip.append(' ', el('span', { class: lacks.some(onlyNew) ? 'warn-text' : 'hint', 'data-lacks': lacks.join(' '),

@@ -124,9 +124,10 @@ public sealed class MainWindow : Window
         _web.Source = new Uri(Origin + "index.html");
     }
 
-    /// <summary>Steps a test asks for by title: "size:900x650" resizes the window, "shot:name" saves a picture next to the script; "done:..." tells it is ready.</summary>
+    /// <summary>Steps a test asks for by title: "size:900x650" resizes the window, "shot:name" saves a picture next to the script, "move:x,y", "click:x,y" and "key:Tab" are real input; "done:..." tells it is ready.</summary>
     private async Task UiTestStepAsync(CoreWebView2 core, string script, string title)
     {
+        Task InputAsync(string method, string fields) => core.CallDevToolsProtocolMethodAsync("Input." + method, "{" + fields + "}");
         if (title.StartsWith("size:", StringComparison.Ordinal) && title[5..].Split('x') is [var w, var h])
         {
             Width = double.Parse(w, System.Globalization.CultureInfo.InvariantCulture);
@@ -136,6 +137,22 @@ public sealed class MainWindow : Window
         {
             using var png = File.Create(Path.Combine(Path.GetDirectoryName(script)!, Path.GetFileName(title[5..]) + ".png"));
             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, png);
+        }
+        else if (title.StartsWith("move:", StringComparison.Ordinal) || title.StartsWith("click:", StringComparison.Ordinal))
+        {
+            var at = title[(title.IndexOf(':') + 1)..].Split(',');
+            var place = $"\"x\":{at[0]},\"y\":{at[1]}";
+            await InputAsync("dispatchMouseEvent", $"\"type\":\"mouseMoved\",{place}");
+            if (title[0] == 'c')
+                foreach (var type in new[] { "mousePressed", "mouseReleased" })
+                    await InputAsync("dispatchMouseEvent", $"\"type\":\"{type}\",\"button\":\"left\",\"clickCount\":1,{place}");
+        }
+        else if (title.StartsWith("key:", StringComparison.Ordinal))
+        {
+            var key = title[4..];
+            var code = key switch { "Tab" => 9, "Escape" => 27, "Enter" => 13, _ => 0 };
+            foreach (var type in new[] { "rawKeyDown", "keyUp" })
+                await InputAsync("dispatchKeyEvent", $"\"type\":\"{type}\",\"key\":\"{key}\",\"code\":\"{key}\",\"windowsVirtualKeyCode\":{code}");
         }
         else return;
         await core.ExecuteScriptAsync("document.title = 'done:' + document.title");

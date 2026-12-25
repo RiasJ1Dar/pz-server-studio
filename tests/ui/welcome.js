@@ -16,7 +16,8 @@ T.run(async () => {
   T.button(dlg(), 'English').click();
   await T.wait('the language changes in place', () => dlg().textContent.includes('Work folder') && T.$('lang').value === 'en', () => dlg().textContent);
   T.button(dlg(), 'Українська').click();
-  await T.wait('and back', () => dlg().textContent.includes('Робоча тека'), () => dlg().textContent);
+  // Writing the settings has taken Windows over 20 seconds while many windows were starting.
+  await T.wait('and back', () => dlg().textContent.includes('Робоча тека'), () => dlg().textContent, 60);
 
   App.setLang('en'); App.setLang('uk'); App.setLang('en'); await App.setLang('uk');
   T.check('quick changes of the language end with the last one', T.$('viewTitle').textContent === 'Налаштування' && App.S.lang === 'uk' && T.$('main').textContent.includes('Типово'), T.$('viewTitle').textContent);

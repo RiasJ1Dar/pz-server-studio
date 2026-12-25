@@ -151,6 +151,6 @@ window.Welcome = (() => {
   addEventListener('resize', place);
   addEventListener('keydown', e => { if (e.key === 'Escape' && tip) endTour(); });
 
-  $('welcomeBtn').addEventListener('click', open);
+  $('welcomeBtn').addEventListener('click', () => { window.Tips.again(); open(); });
   return { open, tour, texts: draw, start: () => { if (A.S.init.firstRun) open(); } };
 })();

@@ -6,6 +6,9 @@ const T = (() => {
   window.addEventListener('error', e => out.errors.push(String(e.message)));
   window.addEventListener('unhandledrejection', e => out.errors.push(String(e.reason?.message || e.reason)));
   window.__fake = {};
+  // The one-time hints would lie over the pictures; the test of the tips asks for them itself.
+  localStorage.setItem('tipPages', '["settings","map","world","mods","players","server"]');
+  Tips.end();
   window.confirm = text => { T.asked.push(text); return true; };
 
   async function until(f, seconds = 10) {
@@ -26,6 +29,10 @@ const T = (() => {
       await sleep(250); await step('shot:' + name);
     },
     size: async (w, h) => { await step(`size:${w}x${h}`); await until(() => Math.abs(innerWidth - w) < 40, 3); await sleep(200); },
+    // Real input, as from a mouse and a keyboard: a point or the middle of an element.
+    move: async (n, y) => { const r = n.getBoundingClientRect?.(); await step('move:' + (r ? [r.left + r.width / 2, r.top + r.height / 2] : [n, y]).map(Math.round)); },
+    click: async n => { const r = n.getBoundingClientRect(); await step('click:' + [r.left + r.width / 2, r.top + r.height / 2].map(Math.round)); },
+    key: k => step('key:' + k),
     view: async v => { App.showView(v); await sleep(700); },
     button: (root, text) => [...root.querySelectorAll('button')].find(b => b.textContent.includes(text)),
     // Labels cut off or sticking out of the header.

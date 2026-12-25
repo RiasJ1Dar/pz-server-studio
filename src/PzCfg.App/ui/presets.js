@@ -60,7 +60,7 @@
       p.challenge && p.spawn && A.S.target !== 'save'
         ? el('button', { class: 'btn ghost sm', type: 'button', title: t('presetSpawnHint'), onclick: () => spawn(p) }, icon('pin'), el('span', { text: t('presetSpawn') }))
         : null,
-      el('button', { class: 'btn sm', type: 'button', onclick: () => apply(p) }, icon('download'), el('span', { text: t('presetApply') })),
+      el('button', { class: 'btn sm', type: 'button', 'data-tip': 'tipPresetApply', onclick: () => apply(p) }, icon('download'), el('span', { text: t('presetApply') })),
       p.game ? null : el('button', { class: 'btn ghost sm danger', type: 'button', title: t('presetDelete'), 'aria-label': t('presetDelete'), onclick: () => remove(p) }, icon('x')));
     const name = el('input', { type: 'text', placeholder: t('presetName'), 'aria-label': t('presetName'), maxlength: '64', spellcheck: 'false' });
     const saveBtn = el('button', { class: 'btn primary', type: 'button' }, icon('save'), el('span', { text: t('presetSave') }));

@@ -160,7 +160,7 @@ window.LaunchView = (() => {
           const st = await guard(() => call('pickInstall', { server: L.server }));
           if (st) { L.state = st; render(); tell(); }
         } }, icon('folder'), el('span', { text: t('launchPick') })),
-        s.installCustom ? el('button', { class: 'btn ghost sm', type: 'button', text: t('launchAuto'), onclick: () => set({ install: null }) }) : null),
+        s.installCustom ? el('button', { class: 'btn ghost sm', type: 'button', text: t('launchAuto'), 'data-tip': 'tipLaunchAuto', onclick: () => set({ install: null }) }) : null),
       ...(s.installOk ? versionRows(s) : [
         el('p', { class: 'hint', text: t('launchInstallHint') }),
         el('div', { class: 'row' },
@@ -204,9 +204,9 @@ window.LaunchView = (() => {
         })),
       s.workshop.length && window.ModNews.checked ? el('p', { class: 'hint', text: t('modNewsHint') }) : null,
       el('div', { class: 'row' },
-        el('button', { class: 'btn', type: 'button', disabled: L.busy || !s.installOk || !s.steamCmd || !s.workshop.length, onclick: update },
+        el('button', { class: 'btn', type: 'button', 'data-tip': 'tipUpdateMods', disabled: L.busy || !s.installOk || !s.steamCmd || !s.workshop.length, onclick: update },
           icon('refresh'), el('span', { text: L.busy ? t('launchUpdating') : t('launchUpdateNow') })),
-        el('button', { class: 'btn ghost', type: 'button', disabled: window.ModNews.busy || !s.workshop.length, onclick: () => window.ModNews.check(true) },
+        el('button', { class: 'btn ghost', type: 'button', 'data-tip': 'tipCheckMods', disabled: window.ModNews.busy || !s.workshop.length, onclick: () => window.ModNews.check(true) },
           icon('search'), el('span', { text: t(window.ModNews.busy ? 'modNewsChecking' : 'modNewsCheck') }))),
       L.logFor === 'mods' && (L.log.length || L.busy) ? logBox() : null,
       L.result?.synced?.length ? el('p', { class: 'hint', text: t('launchSynced', L.result.synced.length) }) : null));
@@ -216,7 +216,7 @@ window.LaunchView = (() => {
       el('div', { class: 'launch-path' }, el('code', { class: 'val', text: s.script }),
         s.scriptExists ? el('span', { class: 'badge ok', text: t('launchFound') }) : null),
       el('div', { class: 'row' },
-        el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))));
+        el('button', { class: 'btn', type: 'button', 'data-tip': 'tipScript', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })))));
 
     main.append(A.tabs('launch', [
       { id: 'start', title: t('launchTabStart'), body: () => start },
@@ -279,7 +279,7 @@ window.LaunchView = (() => {
     const same = both && g.version === v.version;
     const kids = [el('div', { class: 'launch-ver' }, el('span', { text: t('launchServerVersion', ver(v)) }),
       same ? el('span', { class: 'badge ok', text: t('launchVersionSame') }) : null,
-      v.steamLibrary ? null : el('button', { class: 'btn sm' + (both && !same ? ' primary' : ''), type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(false) },
+      v.steamLibrary ? null : el('button', { class: 'btn sm' + (both && !same ? ' primary' : ''), type: 'button', 'data-tip': 'tipUpdateServer', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(false) },
         icon('refresh'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerUpdate') })))];
     if (both && !same) kids.push(el('div', { class: 'banner err', text: t('launchVersionsDiffer', g.version, v.version) }));
     else if (!both) kids.push(el('div', { class: 'hint', text: t('launchGameVersion', ver(g)) }));

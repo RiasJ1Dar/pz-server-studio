@@ -2,7 +2,7 @@
 #   pwsh tests\ui\run.ps1 [-Only status,servers] [-Exe <PzServerConfig.exe>] [-Out <folder>] [-Show]
 # The user's settings and game profile are not touched, and the windows stay off the screen (-Show puts them on it).
 # Pictures and results are left in <Out>\<test>; the exit code is the number of failed tests.
-param([string[]]$Only, [string]$Exe, [string]$Out, [int]$Seconds = 90, [switch]$Show)
+param([string[]]$Only, [string]$Exe, [string]$Out, [int]$Seconds = 170, [switch]$Show)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = Split-Path (Split-Path $PSScriptRoot)

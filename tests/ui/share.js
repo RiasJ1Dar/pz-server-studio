@@ -26,7 +26,8 @@ T.run(async () => {
   await T.wait('then the server page reminds again', () => T.$('friendsTodo'));
   delete window.__fake.friendMods;
   T.button(T.$('friendsTodo'), App.t('friendsOff')).click();
-  await T.wait('the reminder can be switched off', () => !T.$('friendsTodo'));
+  // Writing the settings has taken Windows over 20 seconds while many windows were starting.
+  await T.wait('the reminder can be switched off', () => !T.$('friendsTodo'), null, 60);
   T.check('and stays off', (await App.call('friendMods', { server: App.S.server })).state === 'off');
 
   // Starting after a crash.

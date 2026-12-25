@@ -18,6 +18,10 @@ T.run(async () => {
   T.check('a world of its own says a new world is needed', lacks()[0].textContent.includes(App.t('worldLacksAll')) && lacks()[0].title.includes(App.t('worldLacks_alone')) && lacks()[0].title.includes(App.t('worldLacks_zones')), lacks()[0].outerHTML);
   T.check('missing zones alone are only a note', lacks()[1].textContent === App.t('worldLacksZones') && !lacks()[1].classList.contains('warn-text'), lacks()[1].outerHTML);
   await T.shot('world');
+  Tips.again(); Tips.visit('world');
+  await T.wait('the hint of the page points at the menu of the world', () => document.getElementById('pageTip') && document.querySelector('.hint-on')?.getAttribute('popovertarget') === 'worldMenu', () => page.textContent.slice(0, 200));
+  await T.shot('hint-world');
+  Tips.end();
   page.querySelector('[data-act="new-world"]').click();
   await T.wait('a new world is made after a question', () => said.join() === 'new' && T.asked.length === 1);
   await T.until(() => T.button(page, App.t('worldResetBtn')) && !T.button(page, App.t('worldResetBtn')).disabled);

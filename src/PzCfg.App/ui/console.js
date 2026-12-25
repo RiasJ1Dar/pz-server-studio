@@ -52,7 +52,7 @@ window.ConsoleView = (() => {
         t(k) + (n != null ? ` (${n})` : ''))));
     const head = el('div', { class: 'row wrap' }, seg,
       el('button', { class: 'btn sm', type: 'button', onclick: () => guard(async () => { C.slog = await loadLog(); render(); }) }, icon('refresh'), el('span', { text: t('rcRefresh') })),
-      g?.exists ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => guard(() => call('openLog')) }, icon('folder'), el('span', { text: t('slogOpen') })) : null);
+      g?.exists ? el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipLogFile', onclick: () => guard(() => call('openLog')) }, icon('folder'), el('span', { text: t('slogOpen') })) : null);
     const title = [t('slogTitle'), g?.modProblems ? el('span', { class: 'badge warn', text: t('slogModCount', g.modProblems) }) : ''];
     if (!g?.exists) return A.fold('slog', false, title, head, el('p', { class: 'hint', text: t('slogNone') }));
     const when = g.modified ? new Date(g.modified).toLocaleString() : '';
@@ -165,13 +165,13 @@ window.ConsoleView = (() => {
     };
     msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     return panel([t('rcOnline', players.length),
-      el('button', { class: 'btn sm', type: 'button', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') }))],
+      el('button', { class: 'btn sm', type: 'button', 'data-tip': 'tipSaveWorld', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') }))],
       players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
         el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
         el('td', { class: 'actions' }, s.host === name ? null : el('button', {
-          class: 'btn sm danger', type: 'button', disabled: C.busy, onclick: () => askKick(name),
+          class: 'btn sm danger', type: 'button', 'data-tip': 'tipKick', disabled: C.busy, onclick: () => askKick(name),
         }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: t('rcNobody') }),
-      el('div', { class: 'row' }, msg, el('button', { class: 'btn', type: 'button', disabled: C.busy, onclick: send }, el('span', { text: t('rcSend') }))));
+      el('div', { class: 'row' }, msg, el('button', { class: 'btn', type: 'button', 'data-tip': 'tipSend', disabled: C.busy, onclick: send }, el('span', { text: t('rcSend') }))));
   }
 
   function commandPanel() {

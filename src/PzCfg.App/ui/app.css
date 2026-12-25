@@ -521,6 +521,25 @@ table.list td.actions .btn + .btn { margin-left: 4px; }
 #hintTip p { margin: 6px 0 12px; color: var(--muted); }
 #hintTip .row { display: flex; align-items: center; gap: 6px; }
 .hint-on { outline: 2px solid var(--ring) !important; outline-offset: 2px; }
+/* Tooltips (tips.js): text, an arrow towards the control, a cross on those that stay */
+.tip { position: fixed; inset: auto; margin: 0; overflow: visible; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 9px 12px; display: flex; align-items: flex-start; gap: 10px;
+  color: var(--text); background: var(--surface-3); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); font-size: 13px; line-height: 1.45; text-align: left; animation: tip-in var(--fast) ease-out; }
+/* The one under the pointer must not be in the way of the controls it covers */
+.tip:not(.stay) { pointer-events: none; }
+.tip:not(:popover-open) { display: none; }
+.tip-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.tip-text b { font-size: 14px; }
+.tip-text b + span { color: var(--muted); }
+.tip::after { content: ''; position: absolute; width: 10px; height: 10px; background: inherit; border: inherit; transform: translate(-50%, -50%) rotate(45deg); }
+.tip[data-side=top]::after { left: var(--arrow); top: 100%; border-top: 0; border-left: 0; }
+.tip[data-side=bottom]::after { left: var(--arrow); top: 0; border-bottom: 0; border-right: 0; }
+.tip[data-side=right]::after { left: 0; top: var(--arrow); border-top: 0; border-right: 0; }
+.tip.stay { padding: 12px 12px 12px 16px; }
+.tip-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin: -2px -2px 0 0; padding: 0; border: 0; border-radius: 50%; background: var(--line-strong); color: var(--text); cursor: pointer; }
+.tip-x svg { width: 14px; height: 14px; }
+.tip-x:hover { background: var(--faint); color: var(--surface); }
+@keyframes tip-in { from { opacity: 0; } }
+.modrow.hint-on { outline-offset: -2px; }
 dialog.wide { width: min(1000px, 92vw); }
 dialog .row { display: flex; align-items: center; gap: 8px; }
 dialog .row input[type=search] { flex: 1; }

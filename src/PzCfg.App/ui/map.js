@@ -488,7 +488,7 @@
       });
       addRow.append(sel);
     }
-    addRow.append(el('button', { class: 'btn sm', type: 'button', onclick: newOwnRegion }, icon('plus'), t('regionNew')));
+    addRow.append(el('button', { class: 'btn sm', type: 'button', 'data-tip': 'tipRegionNew', onclick: newOwnRegion }, icon('plus'), t('regionNew')));
     head.append(addRow);
     side.append(head);
 
@@ -549,7 +549,7 @@
 
     const adding = el('input', { type: 'checkbox', checked: M.adding });
     adding.addEventListener('change', () => { M.adding = adding.checked; mapEl().classList.toggle('adding', M.adding); });
-    p.append(el('label', { class: 'check' }, adding, el('span', { text: t('editPoints') })));
+    p.append(el('label', { class: 'check', 'data-tip': 'tipEditPoints' }, adding, el('span', { text: t('editPoints') })));
     mapEl().classList.toggle('adding', M.adding);
 
     const list = currentList();

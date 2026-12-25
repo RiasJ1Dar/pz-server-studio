@@ -49,16 +49,16 @@
 <div class="app">
   <nav class="rail" id="rail">
     <img class="logo" src="icon.png" alt="">
-    <button class="rail-btn" data-view="settings" id="tabSettings"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
-    <button class="rail-btn" data-view="map" id="tabMap"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
-    <button class="rail-btn" data-view="world" id="tabWorld"><svg><use href="#i-stairs"/></svg><span data-t="viewWorld"></span></button>
-    <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
-    <button class="rail-btn" data-view="players" id="tabPlayers"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
-    <button class="rail-btn" data-view="server" id="tabServer"><svg><use href="#i-server"/></svg><span data-t="viewServer"></span></button>
-    <button class="rail-btn" id="backupsBtn"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
-    <button class="rail-btn" id="mcpBtn"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
+    <button class="rail-btn" data-view="settings" id="tabSettings" data-tip="wlHintSettingsText"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
+    <button class="rail-btn" data-view="map" id="tabMap" data-tip="wlHintMapText"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
+    <button class="rail-btn" data-view="world" id="tabWorld" data-tip="wlHintWorldText"><svg><use href="#i-stairs"/></svg><span data-t="viewWorld"></span></button>
+    <button class="rail-btn" data-view="mods" id="tabMods" data-tip="wlHintModsText"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
+    <button class="rail-btn" data-view="players" id="tabPlayers" data-tip="wlHintPlayersText"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
+    <button class="rail-btn" data-view="server" id="tabServer" data-tip="wlHintServerText"><svg><use href="#i-server"/></svg><span data-t="viewServer"></span></button>
+    <button class="rail-btn" id="backupsBtn" data-tip="wlHintBackupsText"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
+    <button class="rail-btn" id="mcpBtn" data-tip="tipMcp"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
     <div class="rail-fill"></div>
-    <button class="rail-btn small" id="themeBtn"><svg><use href="#i-monitor"/></svg><span data-t="theme"></span></button>
+    <button class="rail-btn small" id="themeBtn" data-tip="tipTheme"><svg><use href="#i-monitor"/></svg><span data-t="theme"></span></button>
     <select id="lang" class="rail-lang" aria-label="Language"></select>
   </nav>
 
@@ -69,25 +69,25 @@
         <button type="button" role="radio" data-target="server" data-t="targetServer"></button>
         <button type="button" role="radio" data-target="save" data-t="targetSave"></button>
       </div>
-      <select id="server"></select>
-      <button id="serversBtn" class="btn ghost sm wide-only" data-t="srvButton"></button>
-      <button id="presetsBtn" class="btn ghost sm wide-only" data-t="presetButton"></button>
+      <select id="server" data-tip="tipServer"></select>
+      <button id="serversBtn" data-tip="tipServers" class="btn ghost sm wide-only" data-t="srvButton"></button>
+      <button id="presetsBtn" data-tip="tipPresets" class="btn ghost sm wide-only" data-t="presetButton"></button>
       <div class="top-fill"></div>
       <button id="srvMods" class="srv-chip late" type="button" hidden></button>
       <button id="srvChip" class="srv-chip" type="button" hidden></button>
-      <button id="srvRun" class="btn sm" type="button" hidden></button>
+      <button id="srvRun" data-tip="tipRun" class="btn sm" type="button" hidden></button>
       <button id="moreBtn" class="btn icon ghost sm" type="button" popovertarget="moreMenu"><svg><use href="#i-more"/></svg></button>
-      <button id="discard" class="btn ghost" hidden><svg><use href="#i-undo"/></svg><span data-t="discard"></span></button>
-      <button id="save" class="btn primary" disabled><svg><use href="#i-save"/></svg><span id="saveText"></span></button>
+      <button id="discard" data-tip="tipDiscard" class="btn ghost" hidden><svg><use href="#i-undo"/></svg><span data-t="discard"></span></button>
+      <button id="save" data-tip="tipSave" class="btn primary" disabled><svg><use href="#i-save"/></svg><span id="saveText"></span></button>
     </header>
     <div id="moreMenu" class="menu" popover>
       <div class="menu-head"><span data-t="profile"></span><code id="profile"></code></div>
-      <button id="pickProfile" type="button"><svg><use href="#i-sliders"/></svg><span data-t="profileChange"></span></button>
-      <button id="openFolder" type="button"><svg><use href="#i-folder"/></svg><span data-t="profileOpen"></span></button>
-      <button id="welcomeBtn" type="button"><svg><use href="#i-eye"/></svg><span data-t="wlMenu"></span></button>
-      <button id="reportBtn" type="button"><svg><use href="#i-alert"/></svg><span data-t="reportMenu"></span></button>
-      <button id="serversBtn2" class="narrow-only" type="button"><svg><use href="#i-server"/></svg><span data-t="srvButton"></span></button>
-      <button id="presetsBtn2" class="narrow-only" type="button"><svg><use href="#i-layers"/></svg><span data-t="presetButton"></span></button>
+      <button id="pickProfile" data-tip="tipProfile" type="button"><svg><use href="#i-sliders"/></svg><span data-t="profileChange"></span></button>
+      <button id="openFolder" data-tip="tipFolder" type="button"><svg><use href="#i-folder"/></svg><span data-t="profileOpen"></span></button>
+      <button id="welcomeBtn" data-tip="tipWelcome" type="button"><svg><use href="#i-eye"/></svg><span data-t="wlMenu"></span></button>
+      <button id="reportBtn" data-tip="tipReport" type="button"><svg><use href="#i-alert"/></svg><span data-t="reportMenu"></span></button>
+      <button id="serversBtn2" data-tip="tipServers" class="narrow-only" type="button"><svg><use href="#i-server"/></svg><span data-t="srvButton"></span></button>
+      <button id="presetsBtn2" data-tip="tipPresets" class="narrow-only" type="button"><svg><use href="#i-layers"/></svg><span data-t="presetButton"></span></button>
     </div>
     <div id="updateBar" hidden></div>
     <div id="gameBar" hidden></div>
@@ -99,8 +99,8 @@
           <button type="button" role="radio" data-mode="simple" data-t="modeSimple"></button>
           <button type="button" role="radio" data-mode="advanced" data-t="modeAdvanced"></button>
         </div>
-        <div class="searchbox"><svg><use href="#i-search"/></svg><input id="search" type="search" autocomplete="off"></div>
-        <label class="check"><input id="changedOnly" type="checkbox"> <span data-t="changedOnly"></span></label>
+        <div class="searchbox"><svg><use href="#i-search"/></svg><input id="search" data-tip="tipSearch" type="search" autocomplete="off"></div>
+        <label class="check" data-tip="tipChanged"><input id="changedOnly" type="checkbox"> <span data-t="changedOnly"></span></label>
         <nav id="sections" class="sections"></nav>
       </aside>
       <main id="main" class="main" tabindex="-1"></main>
@@ -164,6 +164,7 @@
 <script src="console.js"></script>
 <script src="modnews.js"></script>
 <script src="status.js"></script>
+<script src="tips.js"></script>
 <script src="welcome.js"></script>
 </body>
 </html>
