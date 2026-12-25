@@ -131,6 +131,33 @@ public class ServerManageTests : IDisposable
     }
 
     [Fact]
+    public void ARenameTakesEveryBackupAndPutsAllBackWhenOneIsBusy()
+    {
+        MakeServer("old");
+        string B(params string[] p) => Path.Combine([root, "pzcfg-backups", .. p]);
+        Directory.CreateDirectory(B("old", "20260101-000000-000-save"));
+        Directory.CreateDirectory(B("old", "20260102-000000-000-empty"));
+        File.WriteAllText(B("old", "20260101-000000-000-save", "old.ini"), "early");
+
+        using (File.Open(B("old", "20260101-000000-000-save", "old.ini"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => ServerManage.Rename(root, "old", "New"));
+        Assert.True(File.Exists(S("old.ini")));
+        Assert.False(File.Exists(S("New.ini")));
+        Assert.True(Directory.Exists(ServerManage.WorldDir(root, "old")));
+        Assert.False(Directory.Exists(B("New")));
+        Assert.Equal("early", File.ReadAllText(B("old", "20260101-000000-000-save", "old.ini")));
+        Assert.Equal(3, Directory.GetDirectories(B("old")).Length); // with the one made before this try
+
+        ServerManage.Rename(root, "old", "New");
+        Assert.False(Directory.Exists(B("old")));
+        Assert.Equal("early", File.ReadAllText(B("New", "20260101-000000-000-save", "old.ini")));
+        Assert.Equal(4, Directory.GetDirectories(B("New")).Length);
+        ServerManage.Rename(root, "New", "new");
+        Assert.Equal("new", Path.GetFileName(Directory.GetDirectories(B()).Single()));
+        Assert.Equal(5, Directory.GetDirectories(B("new")).Length);
+    }
+
+    [Fact]
     public void ADeleteMovesEverythingAside()
     {
         MakeServer("gone");

@@ -338,17 +338,57 @@ public static class ServerManage
         var done = new List<(string From, string To)>();
         try
         {
-            foreach (var m in moves) { Move(m.From, m.To); done.Add(m); }
+            foreach (var m in moves)
+            {
+                if (m.From == backups) MoveFiles(m.From, m.To); else Move(m.From, m.To);
+                done.Add(m);
+            }
             if (done.Any(m => m.From == backups)) backup = Path.Combine(profile, "pzcfg-backups", to, Path.GetFileName(backup));
             var regions = dst[2];
             if (File.Exists(regions)) File.WriteAllText(regions, PointRegionsTo(File.ReadAllText(regions), from, to), Utf8);
         }
         catch
         {
-            foreach (var m in Enumerable.Reverse(done)) Move(m.To, m.From);
+            foreach (var m in Enumerable.Reverse(done)) if (m.From == backups) MoveFiles(m.To, m.From); else Move(m.To, m.From);
             throw;
         }
         return backup;
+    }
+
+    /// <summary>
+    /// Moves a folder file by file, all of it or nothing. Windows may hold a folder whose files were just written, as a fresh backup's are,
+    /// for up to a minute before it renames the folder; the files themselves move at once.
+    /// </summary>
+    private static void MoveFiles(string from, string to)
+    {
+        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
+        {
+            var tmp = from + ".pzcfg-rename";
+            MoveFiles(from, tmp);
+            try { MoveFiles(tmp, to); }
+            catch { MoveFiles(tmp, from); throw; }
+            return;
+        }
+        string There(string path) => Path.Combine(to, Path.GetRelativePath(from, path));
+        var folders = Directory.GetDirectories(from, "*", SearchOption.AllDirectories);
+        Directory.CreateDirectory(to);
+        foreach (var d in folders) Directory.CreateDirectory(There(d));
+        var done = new List<string>();
+        try { foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) { File.Move(f, There(f)); done.Add(f); } }
+        catch
+        {
+            foreach (var f in done) File.Move(There(f), f);
+            DeleteEmpty(folders.Select(There).Append(to));
+            throw;
+        }
+        DeleteEmpty(folders.Append(from));
+    }
+
+    // Only empty folders: a file that appeared meanwhile stays.
+    private static void DeleteEmpty(IEnumerable<string> folders)
+    {
+        foreach (var d in folders.OrderByDescending(d => d.Length))
+            try { Directory.Delete(d); } catch (IOException) { }
     }
 
     // A case-only rename on Windows needs a step through another name.

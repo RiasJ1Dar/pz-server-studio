@@ -38,6 +38,6 @@ T.run(async () => {
   // Windows may hold a folder whose files were just written for up to 60 seconds before it renames it (measured without the app, too).
   await T.wait('renamed', () => App.S.server === 'named', () => App.S.server + ' ' + T.$('toast').textContent, 100);
   await open(); press(App.t('srvDeleteBtn', 'named'));
-  await T.wait('deleted', () => App.S.server !== 'named' && !App.S.servers.includes('named'));
+  await T.wait('deleted', () => App.S.server !== 'named' && !App.S.servers.includes('named'), null, 60);
   T.check('the others are left', ['fresh', 'main', 'main2'].every(s => App.S.servers.includes(s)), App.S.servers.join());
 });
