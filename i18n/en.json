@@ -701,6 +701,7 @@
     "lmSayStopOff": "The server stop is called off.",
     "lmErr_forbidden": "the role of LiveMap's owner does not allow this",
     "lmErr_target_offline": "the player is not online",
+    "lmErr_target_dead": "the player's character is dead",
     "lmErr_to_offline": "the player is not online",
     "lmErr_game_offline": "the game server does not run, or has no LiveMap mods",
     "lmErr_game_not_responding": "the game did not answer in time",

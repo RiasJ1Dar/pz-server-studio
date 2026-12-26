@@ -701,6 +701,7 @@
     "lmSayStopOff": "Зупинку сервера скасовано.",
     "lmErr_forbidden": "роль власника LiveMap цього не дозволяє",
     "lmErr_target_offline": "гравця немає в мережі",
+    "lmErr_target_dead": "персонаж гравця мертвий",
     "lmErr_to_offline": "гравця немає в мережі",
     "lmErr_game_offline": "сервер гри не працює або без модів LiveMap",
     "lmErr_game_not_responding": "гра не відповіла вчасно",
