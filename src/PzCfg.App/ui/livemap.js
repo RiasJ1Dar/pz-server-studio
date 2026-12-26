@@ -18,7 +18,7 @@ window.LiveMap = (() => {
     if (!S.init?.liveMap) return;
     const server = S.server;
     let st = null;
-    try { st = await call('liveMapState', { server }); } catch (e) { if (S.view === 'livemap') toast(e.message, true); return; }
+    try { st = await call('liveMapState', { server, owners: !running() || !!L.again }); } catch (e) { if (S.view === 'livemap') toast(e.message, true); return; }
     if (server !== S.server) return;
     L.state = st; L.server = server;
     if (!st.running) L.view = null;
@@ -155,7 +155,7 @@ window.LiveMap = (() => {
         el('span', { text: r.urls.length ? t('lmPhone') : t('lmPhoneOff') }), ...r.urls.map(u => el('code', { text: u })),
         el('span', { text: t('lmDevices', r.devices) + ' · ' + t('lmVersion', s.version ?? '?') })),
       item('history', t('lmLog'), t('lmLogTitle'), () => { A.folds.lmLog = true; A.showView('server'); }),
-      item('users', t('lmChange'), t('lmChangeTitle', s.owner ?? '—'), () => { L.again = true; render(); }),
+      item('users', t('lmChange'), t('lmChangeTitle', s.owner ?? '—'), () => { L.again = true; load(); }),
       item(null, t('lmAuto'), t(s.autostart ? 'lmAutoIsOn' : 'lmAutoIsOff'), () => autostart(!s.autostart)),
       item('stop', t('lmStop'), t('lmStopTitle'), () => { if (window.confirm(t('lmStopConfirm'))) busy('liveMapStop'); }, 'danger'));
     const open = el('button', { class: 'btn sm', type: 'button', popovertarget: 'liveMenu' }, icon('more'), el('span', { text: t('lmMenu') }));

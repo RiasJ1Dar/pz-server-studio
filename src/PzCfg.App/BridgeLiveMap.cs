@@ -41,10 +41,11 @@ public sealed partial class Bridge
     {
         var st = await LiveMap.FindAsync();
         var installed = st?.Version ?? await LiveMap.InstalledVersionAsync();
-        return await Task.Run(() => { lock (_gate) return LiveMapNode(p["server"]?.GetValue<string>(), st, installed); });
+        return await Task.Run(() => { lock (_gate) return LiveMapNode(p["server"]?.GetValue<string>(), st, installed, p["owners"]?.GetValue<bool>() ?? false); });
     }
 
-    private JsonObject LiveMapNode(string? server, LiveMapStatus? st, string? installed)
+    // The accounts are read only for the setup panel: while the server quits its database is locked, and each read would wait for it.
+    private JsonObject LiveMapNode(string? server, LiveMapStatus? st, string? installed, bool owners)
     {
         var config = LiveMap.Config();
         var cfg = string.IsNullOrEmpty(server) || SaveGames.IsId(server) ? null : _ws.Open(server);
@@ -75,7 +76,7 @@ public sealed partial class Bridge
                 ["rcon"] = RconApi.Settings(cfg) is { Password.Length: > 0, Port: > 0 },
                 ["workshop"] = LiveMapMods.WorkshopId,
             },
-            ["owners"] = cfg is null ? new JsonArray() : new JsonArray(Owners(cfg).Select(n => (JsonNode)n).ToArray()),
+            ["owners"] = cfg is null || !owners ? new JsonArray() : new JsonArray(Owners(cfg).Select(n => (JsonNode)n).ToArray()),
             ["job"] = _tabletJob is not { } j ? null : new JsonObject { ["op"] = j.Op, ["by"] = j.By, ["at"] = j.Quitting ? null : j.At?.ToString("HH:mm") },
         };
     }
@@ -89,7 +90,7 @@ public sealed partial class Bridge
             var admin = s.Roles.Where(r => r.Name == "admin").Select(r => r.Id).ToHashSet();
             return s.Players.OrderBy(p => admin.Contains(p.Role) ? 0 : 1).Select(p => p.Username).Take(200).ToList();
         }
-        catch (Exception ex) when (ex is ServerDbException or IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception ex) when (ex is ServerDbException or System.Data.Common.DbException or IOException or UnauthorizedAccessException) { return []; }  // a server that is quitting keeps its database locked
     }
 
     private Task<JsonNode?> LiveMapSetupAsync(JsonObject p) => LiveMapAsync(async () =>

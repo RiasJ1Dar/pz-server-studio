@@ -10,6 +10,7 @@ T.run(async () => {
   await T.wait('asks whose map it is', () => T.$('lmOwner') && T.$('lmSetup'), () => page.textContent);
   T.check('starts with Windows unless told otherwise', T.$('lmAuto').checked);
   T.check('names the server the mods go to', page.textContent.includes(App.t('lmSetupMods', 'main')), page.textContent);
+  const names = L.state.owners.join();
   T.$('lmOwner').value = 'Boss'; T.$('lmOwner').dispatchEvent(new Event('input'));
   T.$('lmLan').click();
   await T.shot('setup');
@@ -108,6 +109,12 @@ T.run(async () => {
   T.check('the shortcut is made', L.state.autostart === true);
   T.button(T.$('liveMenu'), App.t('lmAuto')).click();
   await T.wait('and taken away from the menu', () => L.state.autostart === false && toast() === App.t('lmAutoOff'), toast);
+  // The names are read from the server's database only for this panel.
+  T.check('no names are read while the map is open', L.state.owners.length === 0);
+  T.button(T.$('liveMenu'), App.t('lmChange')).click();
+  await T.wait('the owner can be changed, with the names of the server', () => T.$('lmOwner')?.value === 'Boss' && names && L.state.owners.join() === names, () => names + ' / ' + L.state.owners.join());
+  T.button(T.$('liveMain'), App.t('lmBack')).click();
+  await T.wait('and left as it was', () => !T.$('liveBox').hidden && T.$('liveMain').hidden && !L.again);
   T.button(T.$('liveMenu'), App.t('lmStop')).click();
   await T.wait('stopped', () => T.$('lmStart') && !L.state.running, () => page.textContent, 20);
   await T.shot('stopped');
