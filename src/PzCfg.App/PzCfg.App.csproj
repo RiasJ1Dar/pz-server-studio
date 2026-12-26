@@ -30,4 +30,13 @@
     <EmbeddedResource Include="$(WorldEditorExe)" LogicalName="worlded/PzWorldEditor.exe" />
     <EmbeddedResource Include="..\..\build\worlded.json" LogicalName="worlded/PzWorldEditor.json" />
   </ItemGroup>
+  <!-- The LiveMap service (the "Live map" page): the exe pinned in build\livemap.json, checked and signed by build\build.ps1,
+       which leaves it with its final SHA-256 in artifacts\livemap\embed. Without it the app uses an installed LiveMap, if any. -->
+  <PropertyGroup>
+    <LiveMapDir Condition="'$(LiveMapDir)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\livemap\embed\</LiveMapDir>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(LiveMapDir)livemap-server.exe') And Exists('$(LiveMapDir)livemap.json')">
+    <EmbeddedResource Include="$(LiveMapDir)livemap-server.exe" LogicalName="livemap/livemap-server.exe" />
+    <EmbeddedResource Include="$(LiveMapDir)livemap.json" LogicalName="livemap/livemap.json" />
+  </ItemGroup>
 </Project>

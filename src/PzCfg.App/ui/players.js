@@ -61,7 +61,7 @@ window.PlayersView = (() => {
         el('td', {}, roleSelect(p.role, id => act('setRole', { username: p.username, role: id }), ro)),
         el('td', { class: 'mono', text: p.steamId ?? '—' }),
         el('td', { class: 'muted', text: p.lastConnection ?? t('plNever') }),
-        el('td', { class: 'actions' },
+        el('td', { class: 'actions' }, window.LiveMap.slot(p.username),
           el('button', { class: 'btn ghost sm', type: 'button', disabled: ro, text: t('plSetPassword'), 'data-tip': 'tipPassword', onclick: () => {
             const pw = window.prompt(t('plNewPassword', p.username));
             if (pw) act('setPassword', { username: p.username, password: pw });
@@ -343,6 +343,8 @@ window.PlayersView = (() => {
   return {
     show: () => guard(() => ensure(true)),
     connect: () => showConnect(),
+    // A player's card, e.g. from the live map.
+    find: async name => { P.query = name; A.picked.players = 'players'; A.showView('players'); await guard(() => ensure(true)); },
     serverChanged: () => { P.state = null; P.query = ''; if (A.S.view === 'players') guard(() => ensure(true)); },
     texts: () => render(),
     _state: P,

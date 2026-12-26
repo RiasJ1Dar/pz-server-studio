@@ -122,6 +122,8 @@ window.ConsoleView = (() => {
   function draw(main) {
     const s = C.state;
     main.append(...window.ModNews.banners());
+    const job = window.LiveMap.jobNote();
+    if (job) main.append(job);
     if (!s) return;
     const ph = window.ServerStatus.phase();
     const ready = s.running && s.connected;
@@ -138,6 +140,8 @@ window.ConsoleView = (() => {
         el('div', { class: 'rc-line' + (l.err ? ' err' : '') },
           el('span', { class: 'muted', text: l.time + ' ' }), el('code', { text: l.cmd }), el('pre', { text: l.text }))))));
     }
+    const live = window.LiveMap.logPanel();
+    if (live) main.append(live);
   }
 
   const rconOn = s => s.hasPassword && s.port > 0;
@@ -168,7 +172,7 @@ window.ConsoleView = (() => {
       el('button', { class: 'btn sm', type: 'button', 'data-tip': 'tipSaveWorld', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') }))],
       players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
         el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
-        el('td', { class: 'actions' }, s.host === name ? null : el('button', {
+        el('td', { class: 'actions' }, window.LiveMap.slot(name), s.host === name ? null : el('button', {
           class: 'btn sm danger', type: 'button', 'data-tip': 'tipKick', disabled: C.busy, onclick: () => askKick(name),
         }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: t('rcNobody') }),
       el('div', { class: 'row' }, msg, el('button', { class: 'btn', type: 'button', 'data-tip': 'tipSend', disabled: C.busy, onclick: send }, el('span', { text: t('rcSend') }))));

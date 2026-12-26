@@ -22,6 +22,36 @@ public sealed record SpawnRegionInput(
 /// <summary>What the window and the MCP tools share for spawn regions.</summary>
 public static class SpawnApi
 {
+    /// <summary>
+    /// Adds one point for everyone to the server's own spawn region, making that region when there is none. A server without a regions file
+    /// gets one with the regions of its maps too: with only the new one players would lose the towns.
+    /// </summary>
+    public static (Spawns.SaveResult Result, string Region) AddPoint(Workspace ws, ServerConfig cfg, SpawnPoint point)
+    {
+        var mods = ws.ModsFor(cfg);
+        var set = Spawns.Load(cfg, ws.GameDir, mods);
+        if (set.Error is not null) return (new Spawns.SaveResult(false, [new SpawnError(cfg.Name, "spawn.unreadable", set.Error)], null, []), cfg.Name);
+        var regions = set.Regions.ToList();
+        if (!set.Exists)
+        {
+            var maps = ServerMods.ParseList(cfg.Ini.Get("Map"), false);
+            var all = Spawns.Available(ws.GameDir, mods);
+            var own = all.Where(a => maps.Contains(a.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            regions.AddRange((own.Count > 0 ? own : all).Select(a => new SpawnRegion { Name = a.Name, File = a.File, Source = a.Source }));
+        }
+        var region = regions.FirstOrDefault(r => r.Editable && r.Error is null);
+        if (region is null)
+        {
+            var file = Spawns.DefaultServerFile(cfg);
+            for (var n = 2; regions.Any(r => file.Equals(r.ServerFile, StringComparison.OrdinalIgnoreCase)); n++) file = $"{cfg.Name}_spawnpoints{n}.lua";
+            regions.Add(region = new SpawnRegion { Name = cfg.Name, ServerFile = file });
+        }
+        var everyone = region.Professions.FirstOrDefault(p => p.Name == Spawns.Unemployed);
+        if (everyone is null) region.Professions.Add(everyone = new SpawnProfession { Name = Spawns.Unemployed });
+        if (!everyone.Points.Contains(point)) everyone.Points.Add(point);
+        return (Spawns.Save(cfg, regions), region.Name);
+    }
+
     public static SpawnStateView State(Workspace ws, ServerConfig cfg, string lang, bool withPoints = true)
     {
         var mods = ws.ModsFor(cfg);

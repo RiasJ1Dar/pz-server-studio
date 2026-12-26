@@ -37,7 +37,7 @@ public static class WorldBackups
             foreach (var d in Directory.EnumerateDirectories(app, name + "-*"))
             {
                 var m = Stamp.Match(Path.GetFileName(d)[(name.Length + 1)..]);
-                if (!m.Success) continue;
+                if (!m.Success || File.Exists(Path.Combine(d, Unfinished))) continue;
                 var time = DateTime.ParseExact(m.Groups[1].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
                 var files = Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToList();
                 list.Add(new WorldBackup(AppPrefix + Path.GetFileName(d), m.Groups[2].Success ? m.Groups[2].Value : "reset", time,
@@ -113,11 +113,49 @@ public static class WorldBackups
     public static WorldBackup Copy(string profile, string name)
     {
         CheckStopped(profile, name);
+        return Copy(profile, name, CopyDir);
+    }
+
+    /// <summary>
+    /// A copy of the world while the server runs, as the game's own periodic backups are: the caller has the server save first. Files that
+    /// go away meanwhile are left out; a database caught in the middle of a write is copied again until it is whole.
+    /// </summary>
+    public static WorldBackup CopyLive(string profile, string name) => Copy(profile, name, CopyLiveDir);
+
+    /// <summary>Lies in a copy until it is whole: one cut short (the app was closed, the PC went off) is not shown and not restored.</summary>
+    private const string Unfinished = ".pzcfg-unfinished";
+
+    private static void RemoveUnfinished(string profile, string name)
+    {
+        if (!Directory.Exists(AppDir(profile))) return;
+        foreach (var d in Directory.GetDirectories(AppDir(profile), name + "-*"))
+        {
+            var mark = Path.Combine(d, Unfinished);
+            if (!File.Exists(mark) || !Stamp.IsMatch(Path.GetFileName(d)[(name.Length + 1)..])) continue;
+            try
+            {
+                using (new FileStream(mark, FileMode.Open, FileAccess.Write, FileShare.None)) { }
+                Directory.Delete(d, true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }  // still being made, or held: next time
+        }
+    }
+
+    private static WorldBackup Copy(string profile, string name, Action<string, string> copy)
+    {
         var src = WorldDir(profile, name);
         if (!Directory.Exists(src) || !Directory.EnumerateFileSystemEntries(src).Any()) throw new InvalidOperationException("world.none");
         var dst = Unique(AsideDir(profile, name, "copy"));
-        try { CopyDir(src, dst); }
-        catch { if (Directory.Exists(dst)) Directory.Delete(dst, true); throw; }
+        RemoveUnfinished(profile, name);
+        Directory.CreateDirectory(dst);
+        var mark = Path.Combine(dst, Unfinished);
+        try
+        {
+            // Held open while the copy is made, so another program of ours does not take it for a leftover.
+            using (new FileStream(mark, FileMode.CreateNew, FileAccess.Write, FileShare.None)) copy(src, dst);
+            File.Delete(mark);
+        }
+        catch { Directory.Delete(dst, true); throw; }
         return List(profile, name).First(b => b.Path == dst);
     }
 
@@ -178,6 +216,44 @@ public static class WorldBackups
         var d = dir;
         for (var i = 2; Directory.Exists(d) || File.Exists(d); i++) d = dir + "-" + i;
         return d;
+    }
+
+    private static void CopyLiveDir(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        var dbs = new List<string>();
+        foreach (var f in Directory.EnumerateFiles(src, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 }))
+        {
+            if (IsDbSide(f)) continue;  // goes along with its database
+            if (f.EndsWith(".db", StringComparison.OrdinalIgnoreCase)) dbs.Add(f); else CopyShared(f, Path.Combine(dst, Path.GetRelativePath(src, f)));
+        }
+        foreach (var f in dbs)
+        {
+            var to = Path.Combine(dst, Path.GetRelativePath(src, f));
+            for (var i = 1; ; i++)
+            {
+                foreach (var end in DbSides) File.Delete(to + end);
+                foreach (var end in DbSides.Prepend("")) CopyShared(f + end, to + end);
+                if (!File.Exists(to) || ServerDb.Whole(to)) break;
+                if (i == 5) throw new InvalidOperationException("world.dbBusy");
+                Thread.Sleep(1000);
+            }
+        }
+    }
+
+    private static readonly string[] DbSides = ["-journal", "-wal", "-shm"];
+    private static bool IsDbSide(string f) => DbSides.Any(e => f.EndsWith(".db" + e, StringComparison.OrdinalIgnoreCase));
+
+    private static void CopyShared(string from, string to)
+    {
+        try
+        {
+            using var s = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            using (var d = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16)) s.CopyTo(d);
+            File.SetLastWriteTime(to, File.GetLastWriteTime(from));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
     }
 
     private static void CopyDir(string src, string dst)

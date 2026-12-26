@@ -151,6 +151,7 @@ window.Tips = (() => {
     world: ['tipPageWorld', () => document.querySelector('#worldStrip [popovertarget]')],
     mods: ['tipPageMods', () => [...document.querySelectorAll('#modsSide .modrow:not(.on)')].find(whole)],
     players: ['tipPagePlayers', () => document.getElementById('connectBtn')],
+    livemap: ['tipPageLive', () => document.querySelector('#liveStrip [popovertarget]')],
     server: ['tipPageServer', () => document.getElementById('srvRun')],
   };
   const page = { box: null, at: null, find: null, wait: 0 };

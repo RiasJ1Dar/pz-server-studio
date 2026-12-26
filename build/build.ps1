@@ -20,7 +20,9 @@ param(
     [switch]$SkipTests,
     [string]$TimestampServer = 'http://timestamp.digicert.com',
     # PzWorldEditor.exe built from the editor's tag named in build\worlded.json (build_exe\build.cmd in that checkout)
-    [string]$WorldEditorExe
+    [string]$WorldEditorExe,
+    # livemap-server.exe of the version pinned in build\livemap.json (dist\embed of LiveMap)
+    [string]$LiveMapExe
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,6 +44,32 @@ if (-not (Test-Path $wed) -or (& $hash $wed) -ne $pin.sha256) {
         Remove-Item $wed
         throw "PzWorldEditor.exe $($pin.version) does not match the SHA-256 in build\worlded.json"
     }
+}
+
+$cert = if ($NoSign) { $null }
+        elseif ($Thumbprint) { Get-Item "Cert:\CurrentUser\My\$Thumbprint" }
+        else { Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.NotAfter -gt (Get-Date) } | Select-Object -First 1 }
+$sign = { param($f)
+    $r = Set-AuthenticodeSignature -FilePath $f -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
+    if ($r.Status -ne 'Valid') { throw "Signing $(Split-Path $f -Leaf) failed: $($r.StatusMessage)" }
+}
+
+# The LiveMap service inside the app: the pinned exe, checked by its SHA-256, then signed like the app itself (an antivirus takes
+# unsigned programs away). Signing changes the file, so what goes in is the signed one with its own SHA-256 in livemap.json.
+$lm = Get-Content (Join-Path $PSScriptRoot 'livemap.json') -Raw | ConvertFrom-Json
+$lmExe = Join-Path $root 'artifacts\livemap\livemap-server.exe'
+$lmDir = Join-Path $root 'artifacts\livemap\embed'
+if ($LiveMapExe) { New-Item -ItemType Directory (Split-Path $lmExe) -Force | Out-Null; Copy-Item $LiveMapExe $lmExe -Force }
+if (-not (Test-Path $lmExe)) { throw "Pass -LiveMapExe <livemap-server.exe $($lm.version)>: the version in build\livemap.json" }
+if ((& $hash $lmExe) -ne $lm.sha256) { throw "livemap-server.exe does not match the SHA-256 of $($lm.version) in build\livemap.json" }
+$kept = if (Test-Path "$lmDir\livemap.json") { Get-Content "$lmDir\livemap.json" -Raw | ConvertFrom-Json }
+$signer = if ($cert) { $cert.Thumbprint } else { '' }
+if (-not $kept -or $kept.from -ne $lm.sha256 -or $kept.signer -ne $signer -or -not (Test-Path "$lmDir\livemap-server.exe") -or (& $hash "$lmDir\livemap-server.exe") -ne $kept.sha256) {
+    New-Item -ItemType Directory $lmDir -Force | Out-Null
+    Copy-Item $lmExe "$lmDir\livemap-server.exe" -Force
+    if ($cert) { & $sign "$lmDir\livemap-server.exe" }
+    [ordered]@{ version = $lm.version; sha256 = (& $hash "$lmDir\livemap-server.exe"); from = $lm.sha256; signer = $signer } |
+        ConvertTo-Json | Set-Content "$lmDir\livemap.json" -Encoding utf8NoBOM
 }
 
 if (-not $SkipTests) {
@@ -66,15 +94,10 @@ Copy-Item (Join-Path $obj 'sc\PzServerConfig.exe') (Join-Path $dist 'PzServerCon
 
 $exes = Get-ChildItem $dist -Filter *.exe
 if (-not $NoSign) {
-    $cert = if ($Thumbprint) { Get-Item "Cert:\CurrentUser\My\$Thumbprint" }
-            else { Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.NotAfter -gt (Get-Date) } | Select-Object -First 1 }
     if (-not $cert) {
         Write-Warning 'No code-signing certificate found: the executables are NOT signed.'
     } else {
-        foreach ($f in $exes) {
-            $r = Set-AuthenticodeSignature -FilePath $f.FullName -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
-            if ($r.Status -ne 'Valid') { throw "Signing $($f.Name) failed: $($r.StatusMessage)" }
-        }
+        foreach ($f in $exes) { & $sign $f.FullName }
     }
 }
 

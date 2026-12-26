@@ -313,12 +313,12 @@ public sealed partial class Bridge
     }
 
     /// <summary>Adds mods to Mods= (their maps go to Map=); with lift, also the Bunker Lift and its Workshop item.</summary>
-    private JsonObject AddServerMods(ServerConfig cfg, IReadOnlyList<string> add, bool lift)
+    private JsonObject AddServerMods(ServerConfig cfg, IReadOnlyList<string> add, bool lift, string? item = null)
     {
         var current = ServerMods.ParseList(cfg.Ini.Get("Mods"));
         var items = ServerMods.ParseList(cfg.Ini.Get("WorkshopItems"), false);
         var wanted = current.Concat(add).Concat(lift ? [BunkerLift.ModId] : []).Distinct(StringComparer.Ordinal).ToList();
-        var workshop = lift ? items.Append(BunkerLift.WorkshopId).Distinct().ToList() : items.ToList();
+        var workshop = items.Concat(lift ? [BunkerLift.WorkshopId] : []).Concat(item is null ? [] : [item]).Distinct().ToList();
         var all = _ws.AllMods(refresh: true);
         var plan = ServerMods.Plan(all, wanted, cfg.Ini.Get("Map"), string.Join(';', workshop), _ws.GameVersion, _ws.ProfileDir);
         // A mod already on the server may have got a map since (or its map became a world of its own): then Map= changes too.

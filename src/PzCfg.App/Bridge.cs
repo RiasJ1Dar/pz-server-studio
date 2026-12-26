@@ -73,6 +73,14 @@ public sealed partial class Bridge
                 "connectRouter" => await ConnectRouterAsync(p),
                 "friendMods" => await FriendModsAsync(p),
                 "friendPack" => await FriendPackAsync(p),
+                "liveMapState" => await LiveMapStateAsync(p),
+                "liveMapSetup" => await LiveMapSetupAsync(p),
+                "liveMapStart" => await LiveMapStartAsync(p),
+                "liveMapStop" => await LiveMapStopAsync(p),
+                "liveMapGet" => await LiveMapGetAsync(p),
+                "liveMapAction" => await LiveMapActionAsync(p),
+                "liveMapCancel" => LiveMapCancel(),
+                "liveMapAutostart" => LiveMapAutostart(p["on"]!.GetValue<bool>()),
                 _ => await Task.Run(() => { lock (_gate) { _settings.TakeShared(); return Dispatch(method, p); } }),
             };
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString(Catalog.Json);
@@ -140,6 +148,8 @@ public sealed partial class Bridge
         "worldSpawnSet" => WorldSpawnSet(p),
         "worldResetApply" => WorldResetApply(p),
         "worldEnable" => WorldEnable(p),
+        "liveMapEnable" => LiveMapEnable(p["server"]!.GetValue<string>()),
+        "liveMapSpawn" => LiveMapSpawn(p["server"]!.GetValue<string>(), p["x"]!.GetValue<int>(), p["y"]!.GetValue<int>(), p["z"]!.GetValue<int>()),
         "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
         "worldCopy" => WorldCopy(p["server"]!.GetValue<string>()),
@@ -171,6 +181,8 @@ public sealed partial class Bridge
         ["version"] = Program.AppVersion,
         ["firstRun"] = _settings.Welcomed == false,
         ["work"] = EditorHost is null ? null : _editorWork,
+        ["liveMap"] = LiveMap.BundledVersion is not null || LiveMap.Installed,
+        ["editor"] = EditorHost is not null,
     };
 
     private JsonNode? WelcomeDone()
@@ -757,6 +769,8 @@ public sealed partial class Bridge
         lock (_gate)
         {
             if (_updating) throw new InvalidOperationException(Texts.App("launchBusy"));
+            // The server is about to be started again from the very files an update writes.
+            if (_tabletJob is { Op: "restart" or "stop" }) throw new InvalidOperationException(Texts.App("lmTabBusy"));
             cfg = _ws.Open(server);
             o = Launcher.Options(_settings);
             profile = _ws.ProfileDir;
@@ -816,6 +830,8 @@ public sealed partial class Bridge
         lock (_gate)
         {
             if (_updating) throw new InvalidOperationException(Texts.App("launchBusy"));
+            // The server is about to be started again from the very files an update writes.
+            if (_tabletJob is { Op: "restart" or "stop" }) throw new InvalidOperationException(Texts.App("lmTabBusy"));
             o = Launcher.Options(_settings);
             gameDir = _ws.GameDir;
             _updating = true;
@@ -972,6 +988,8 @@ public sealed class Settings
     public string? WorldEditorWork { get; set; }
     /// <summary>The user's Mapillary key for the embedded editor, readable by this Windows user only (see <see cref="Secret"/>).</summary>
     public string? MapillaryKey { get; set; }
+    /// <summary>LiveMap is used from here: its service is started, and updated when older, with the window.</summary>
+    public bool? LiveMap { get; set; }
     /// <summary>Look for a new version of this app at start (once a day); null = yes.</summary>
     public bool? UpdateCheck { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }

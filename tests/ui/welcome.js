@@ -50,7 +50,7 @@ T.run(async () => {
     if (['tabServer', 'moreBtn'].includes(m.id)) await T.shot('hint-' + m.id);
     T.$('hintNext').click(); await T.sleep(60);
   }
-  T.check('a hint for each tab, whole and beside it', seen.length === 8 && !bad, seen.join() + ' ' + bad);
+  T.check('a hint for each tab, whole and beside it', seen.length === 9 && !bad, seen.join() + ' ' + bad);
   T.check('nothing is left marked', !document.querySelector('.hint-on') && !T.$('hintTip'));
   T.check('it will not come again', (await App.call('init')).firstRun === false);
 

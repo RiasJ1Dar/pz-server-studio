@@ -38,6 +38,13 @@
 - **Копії світу** (у «Резервних копіях» і в смузі під редактором): кнопка «Зробити копію світу» і список збережених копій: свої (`pzcfg-backups\_worlds`) і ті, що гра робить сама (`backups\startup`, `period`, `version` профілю, коли ввімкнено резервні копії в налаштуваннях сервера). «Відновити» повертає лише світ: облікові записи гравців і налаштування лишаються як є. Перед відновленням теперішній світ відкладається, тож нічого не губиться. Сервер має бути зупинений.
   - **Місце на диску**: «Резервні копії» показують, скільки займають копії програми (налаштування, світи, старі копії модів, видалені сервери). Копій налаштувань лишається 100 найновіших на сервер, старих копій кожного мода — 3. Копію світу, зроблену програмою, можна видалити кнопкою ✕: вона йде в Кошик Windows. Видалені сервери теж можна відправити в Кошик однією кнопкою.
 
+### Жива карта і планшет адміна
+
+- **Жива карта**: вкладка показує, де зараз гравці й машини, і дає адмінські дії: телепорт, лікування, видача предметів, невидимість і безсмертя. Це мод [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) і його служба, вбудована в програму. Кнопка «Увімкнути на сервері» сама додає моди й вмикає RCON.
+- **З телефона**: службу можна відкрити для домашньої мережі, вхід за кодом. Вона працює й після закриття програми. За позначкою «Запускати разом із Windows» вона стартує сама й після перезавантаження комп'ютера.
+- **Разом з рештою програми**: гравця зі списку «Сервер» чи «Гравці» можна показати на карті, а з карти відкрити його картку, поставити точку появи або відкрити місце в редакторі світу.
+- **Запити з гри**: адмін з планшетом LiveMap може попросити копію світу, оновлення модів, перезапуск або зупинку з попередженням гравцям. Виконує їх програма, тож вона має бути відкрита. Перезапуск діє для сервера, запущеного з програми, а зупинка й оновлення модів — для будь-якого окремого сервера, але не для «Хосту» з гри.
+
 ### Моди, гравці й запуск
 
 - **Моди сервера**: список усіх встановлених модів (Workshop і локальні), кнопка «Мої активні моди з гри» (бере моди, увімкнені в головному меню гри) і порядок завантаження. Програма заповнює `Mods=`, `WorkshopItems=` і `Map=` так само, як екран сервера в грі: ставить потрібні моди (`require=`) перед тими, кому вони потрібні, додає карти модів перед Muldraugh, KY і їхні регіони появи. Вона перевіряє, чи гра завантажить мод (версія гри, несумісні моди, моди для Build 41). Локальні моди, яких немає у профілі сервера, копіює в його теку `mods`.
@@ -84,8 +91,8 @@
 
 | Файл | Розмір | Що потрібно |
 |---|---|---|
-| `PzServerConfig.exe` | ≈ 40 МБ (з них 31 МБ — вбудований редактор світу) | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
-| `PzServerConfig-selfcontained.exe` | ≈ 92 МБ | нічого: .NET уже всередині |
+| `PzServerConfig.exe` | ≈ 48 МБ (з них 31 МБ — вбудований редактор світу, 8 МБ — служба LiveMap) | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| `PzServerConfig-selfcontained.exe` | ≈ 101 МБ | нічого: .NET уже всередині |
 
 Обом файлам потрібен Microsoft Edge WebView2 Runtime. У Windows 10/11 він зазвичай уже встановлений.
 
@@ -199,6 +206,13 @@ The same window has everything a **Project Zomboid (Build 42)** server needs: se
 - **World copies** (in Backups and in the bar under the editor): a "Copy the world" button and a list of saved copies: this app's (`pzcfg-backups\_worlds`) and the game's own (the profile's `backups\startup`, `period`, `version`, when backups are on in the server settings). "Restore" brings back only the world: the players' accounts and the settings stay as they are. The world in place is put aside first, so nothing is lost. The server must be stopped.
   - **Disk space**: Backups shows how much room this app's copies take (settings, worlds, old mod copies, deleted servers). The 100 newest settings backups per server are kept, and the 3 newest copies of each mod. A world copy made by the app can be deleted with ✕: it goes to the Windows Recycle Bin. Deleted servers can be sent there with one button too.
 
+### Live map and the admin tablet
+
+- **Live map**: the tab shows where players and vehicles are now and gives admin actions: teleport, heal, give items, invisibility and god mode. It is the [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) mod and its service, built into the app. The "Turn on for the server" button adds the mods and turns on RCON.
+- **From a phone**: the service can be opened to the home network, with a sign-in code. It keeps running after the app is closed. With "Start with Windows" on, it also comes back by itself after the computer restarts.
+- **Together with the rest of the app**: a player from the Server or Players list can be shown on the map; from the map you can open the player's card, add a spawn point or open the place in the world editor.
+- **Requests from the game**: an admin with the LiveMap tablet can ask for a world copy, a mod update, a restart or a stop with a warning to players. The app does the work, so it has to be open. Restart works for a server started from the app; stop and mod update work for any separate dedicated server, but not for one hosted from the game.
+
 ### Mods, players and starting
 
 - **Server mods**: every installed mod (Workshop and local), a "My active mods from the game" button (the mods enabled in the game main menu) and load order. The app fills `Mods=`, `WorkshopItems=` and `Map=` the way the game's server screen does: required mods (`require=`) go before the mods that need them, mod maps go before Muldraugh, KY with their spawn regions. It checks whether the game will load each mod (game version, incompatible mods, Build 41 mods) and copies local mods the server profile lacks into its `mods` folder.
@@ -225,7 +239,7 @@ The same window has everything a **Project Zomboid (Build 42)** server needs: se
 
 Screenshots are in the Ukrainian section above (the map picture, map files and isometric sprites there are the game's own, © The Indie Stone; the app reads them from your install and does not ship them).
 
-Downloads: `PzServerConfig.exe` (≈ 40 MB, 31 MB of it the built-in world editor) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 92 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
+Downloads: `PzServerConfig.exe` (≈ 48 MB: 31 MB of it the built-in world editor, 8 MB the LiveMap service) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 101 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
 
 Command line: `--profile <dir>`, `--server <name>`, `--lang uk|en`, `--mcp`; for a separate dedicated server `--install <server dir>` and `--steamcmd <steamcmd.exe>` (defaults for `update_workshop_mods` and `start_server` in MCP). MCP setup and build steps are in the Ukrainian section above; the commands are the same.
 

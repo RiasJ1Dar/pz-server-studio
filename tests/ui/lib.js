@@ -7,7 +7,7 @@ const T = (() => {
   window.addEventListener('unhandledrejection', e => out.errors.push(String(e.reason?.message || e.reason)));
   window.__fake = {};
   // The one-time hints would lie over the pictures; the test of the tips asks for them itself.
-  localStorage.setItem('tipPages', '["settings","map","world","mods","players","server"]');
+  localStorage.setItem('tipPages', '["settings","map","world","mods","players","livemap","server"]');
   Tips.end();
   window.confirm = text => { T.asked.push(text); return true; };
 

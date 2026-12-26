@@ -83,3 +83,12 @@ and `ui\worlded-host.js` come from its `integration` folder. The exe is built wi
 libraries listed in that tag's notices.
 
 Copyright (c) 2026 RiasJ1Dar. Released under the MIT License.
+
+## LiveMap service 0.5.2
+
+`livemap-server.exe` by RiasJ1Dar, embedded with this app's signature added and unpacked to `%LOCALAPPDATA%\Programs\LiveMap`
+(SHA-256 of the unsigned file in `build\livemap.json`). It carries:
+
+- Leaflet 1.9.4 (BSD-2-Clause), https://leafletjs.com — Copyright (c) 2010-2023 Volodymyr Agafonkin, Copyright (c) 2010-2011 CloudMade
+- rsc.io/qr 0.2.0 (BSD-3-Clause), https://github.com/rsc/qr — Copyright (c) 2009 The Go Authors
+- the Go runtime and standard library (BSD-3-Clause), https://go.dev/LICENSE — Copyright 2009 The Go Authors

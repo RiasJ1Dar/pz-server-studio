@@ -571,6 +571,18 @@ dialog .row input[type=search] { flex: 1; }
 .ws-conflicts li { margin: 2px 0; }
 .world-backups-section { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .worlded-box { flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); }
+/* ---------- live map ---------- */
+.live-main { max-width: 760px; }
+.live-main .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.lm-job { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); border-radius: var(--r-sm); color: var(--warn); }
+.console-main > .lm-job { margin-bottom: 12px; }
+.menu .no-icon { width: 18px; flex: none; }
+.lm-items { height: 240px; overflow: auto; margin: 8px 0; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.lm-items button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.lm-items button:hover { background: var(--surface-3); }
+.lm-items button[aria-selected=true] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.lm-items code { color: var(--muted); font-size: 12px; }
+.lm-items .hint { padding: 0 10px; }
 .world-mods { display: flex; flex-direction: column; gap: 8px; }
 .world-mod { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .world-mod .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }

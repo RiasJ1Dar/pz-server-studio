@@ -100,6 +100,20 @@ public static class ServerDb
 
     public static string PathFor(ServerConfig cfg) => System.IO.Path.Combine(cfg.ProfileDir, "db", cfg.Name + ".db");
 
+    /// <summary>Is this database file whole? (A copy made while a server wrote to it may not be.) A side journal is played back into it.</summary>
+    public static bool Whole(string path)
+    {
+        try
+        {
+            using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+            c.Open();
+            using var q = c.CreateCommand();
+            q.CommandText = "PRAGMA quick_check(1)";
+            return q.ExecuteScalar() as string == "ok";
+        }
+        catch (SqliteException) { return false; }
+    }
+
     private static SqliteConnection Open(string path, bool write)
     {
         var cs = new SqliteConnectionStringBuilder

@@ -391,7 +391,15 @@ window.WorldView = (() => {
       guard(() => load(true));
   });
 
+  // A place from the live map or from the tablet in the game.
+  async function goto(x, y) {
+    A.showView('world');
+    await load();
+    if (embedded()) frame().goto({ x, y });
+  }
+
   return {
+    goto,
     backupsSection,
     setWork,
     // The work folder was changed elsewhere (the first start): the editor's page is made anew when it is next shown.

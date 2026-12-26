@@ -105,7 +105,7 @@ window.Welcome = (() => {
   }
 
   // ---------- hints next to the tabs ----------
-  const HINTS = [['tabSettings', 'Settings'], ['tabMods', 'Mods'], ['tabServer', 'Server'], ['tabPlayers', 'Players'], ['tabMap', 'Map'], ['tabWorld', 'World'], ['backupsBtn', 'Backups'], ['moreBtn', 'More']];
+  const HINTS = [['tabSettings', 'Settings'], ['tabMods', 'Mods'], ['tabServer', 'Server'], ['tabPlayers', 'Players'], ['tabMap', 'Map'], ['tabWorld', 'World'], ['tabLive', 'Live'], ['backupsBtn', 'Backups'], ['moreBtn', 'More']];
   let at = 0, tip = null, marked = null;
   const hints = () => HINTS.filter(([id]) => $(id).offsetParent);
 

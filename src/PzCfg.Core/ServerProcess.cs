@@ -30,6 +30,44 @@ public static class ServerProcess
         return null;
     }
 
+    /// <summary>The console (cmd.exe) of our start script that this server runs in, or null: started another way.</summary>
+    public static int? ScriptWindow(string profileDir, string server, string script)
+    {
+        try
+        {
+            foreach (var pid in Find(profileDir, server))
+            {
+                using var q = new ManagementObjectSearcher("SELECT ParentProcessId FROM Win32_Process WHERE ProcessId = " + pid);
+                foreach (var o in q.Get().Cast<ManagementObject>())
+                    using (o)
+                        if (Convert.ToInt32(o["ParentProcessId"], System.Globalization.CultureInfo.InvariantCulture) is var parent && RunsScript(parent, script)) return parent;
+            }
+        }
+        catch (Exception ex) when (ex is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
+        return null;
+    }
+
+    private static bool RunsScript(int pid, string script)
+    {
+        using var q = new ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE Name = 'cmd.exe' AND ProcessId = " + pid);
+        foreach (var o in q.Get().Cast<ManagementObject>())
+            using (o) return (o["CommandLine"] as string)?.Contains(script, StringComparison.OrdinalIgnoreCase) == true;
+        return false;
+    }
+
+    /// <summary>Closes that console once its server has ended; only when it still is the same script.</summary>
+    public static void CloseScriptWindow(int pid, string script)
+    {
+        try
+        {
+            if (!RunsScript(pid, script)) return;
+            using var p = System.Diagnostics.Process.GetProcessById(pid);
+            p.Kill();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
+            or ManagementException or System.Runtime.InteropServices.COMException) { }
+    }
+
     public static string? HostOf(string cmd)
     {
         var args = Split(cmd);

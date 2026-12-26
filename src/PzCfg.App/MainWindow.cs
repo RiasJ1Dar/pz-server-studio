@@ -15,6 +15,8 @@ public sealed class MainWindow : Window
     private readonly WebView2 _web = new();
     private readonly Bridge _bridge;
     private WorldEditorProxy? _worlded;
+    private readonly LiveMapProxy _liveMap;
+    private readonly CancellationTokenSource _closed = new();
     private WorldEditorHost? _worldedHost;  // the host _worlded serves; the bridge replaces it when the work folder changes
 
     public MainWindow(CliOptions options)
@@ -38,12 +40,16 @@ public sealed class MainWindow : Window
         }
         Content = _web;
         _bridge = new Bridge(options, this);
+        _liveMap = new LiveMapProxy(_bridge.LiveMap);
         Loaded += async (_, _) => await InitAsync();
-        Closed += async (_, _) => { if (_bridge.EditorHost is not null) await _bridge.EditorHost.DisposeAsync(); };
+        Closed += async (_, _) => { _closed.Cancel(); if (_bridge.EditorHost is not null) await _bridge.EditorHost.DisposeAsync(); };
         Closing += (_, e) =>
         {
             if (!_bridge.ForceClose && _bridge.DirtyCount > 0 &&
                 MessageBox.Show(this, _bridge.Texts.App("unsaved"), Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                e.Cancel = true;
+            else if (!_bridge.ForceClose && _bridge.TabletWaits &&
+                MessageBox.Show(this, _bridge.Texts.App("lmTabWaits"), Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 e.Cancel = true;
         };
     }
@@ -90,6 +96,7 @@ public sealed class MainWindow : Window
                     _worlded!.Serve(core, e);
                 }
             }
+            else if (LiveMapProxy.Handles(path)) _liveMap.Serve(core, e);
             else if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
             else if (path.StartsWith("/lots/", StringComparison.Ordinal)) ServeLots(core, e);
             else if (path == "/iso.png") ServeIso(core, e);
@@ -106,6 +113,7 @@ public sealed class MainWindow : Window
                 Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
         };
         _bridge.Push = json => Dispatcher.InvokeAsync(() => core.PostWebMessageAsJson(json));
+        _ = Task.Run(() => _bridge.LiveMapLoopAsync(_closed.Token));  // the service and what is asked from the game
         core.WebMessageReceived += async (_, e) =>
         {
             var reply = await _bridge.HandleAsync(e.WebMessageAsJson);

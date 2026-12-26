@@ -69,6 +69,8 @@ public static class ServerRestart
         public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
         public Action<string> Log { get; init; } = _ => { };
         public TimeSpan Poll { get; init; } = TimeSpan.FromSeconds(5);
+        /// <summary>Called when <see cref="QuitInAsync"/> has stopped waiting: from here on it is not called off.</summary>
+        public Action Quitting { get; init; } = () => { };
         /// <summary>How long to wait for the server to show up after the script started it (mods may still be updating).</summary>
         public TimeSpan StartWait { get; init; } = TimeSpan.FromMinutes(15);
     }
@@ -105,20 +107,66 @@ public static class ServerRestart
             pending.RemoveAll(w => w.When <= h.Clock());
             if (h.Clock() < at) await Say(h, "servermsg " + PzCfg.Core.Rcon.Quote(h.WarnText(due.Min(w => w.Minutes))));
         }
+        if (await QuitAsync(h, ct)) { h.Log("Quit sent; the start script starts the server again."); return 0; }
+        h.Log("Could not quit the server over RCON; it keeps running.");
+        return 1;
+    }
+
+    /// <summary>
+    /// One restart or stop asked for now: tells the players how long they have, warns again 10, 5 and 1 minutes before, saves the world,
+    /// quits the server and waits until it is gone. An empty <see cref="Host.Flag"/> leaves none. Throws restart.noAnswer when the server
+    /// does not take the first message, restart.gone when it went by itself meanwhile, restart.notStopped when it did not go.
+    /// </summary>
+    public static async Task QuitInAsync(int minutes, Host h, CancellationToken ct = default)
+    {
+        var at = h.Clock().AddMinutes(minutes);
+        if (minutes > 0 && !await Say(h, "servermsg " + PzCfg.Core.Rcon.Quote(h.WarnText(minutes)))) throw new InvalidOperationException("restart.noAnswer");
+        var pending = DefaultWarn.Where(m => m < minutes).Select(m => (When: at.AddMinutes(-m), Minutes: m)).ToList();
+        var lastCheck = h.Clock();
+        while (h.Clock() < at)
+        {
+            var left = at - h.Clock();
+            await h.Delay(left < h.Poll ? left : h.Poll, ct);
+            if (h.Clock() - lastCheck >= TimeSpan.FromSeconds(20))
+            {
+                lastCheck = h.Clock();
+                if (!h.Running()) throw new InvalidOperationException("restart.gone");
+            }
+            var due = pending.Where(w => w.When <= h.Clock()).ToList();
+            if (due.Count == 0) continue;
+            pending.RemoveAll(w => w.When <= h.Clock());
+            if (h.Clock() < at) await Say(h, "servermsg " + PzCfg.Core.Rcon.Quote(h.WarnText(due.Min(w => w.Minutes))));
+        }
+        h.Quitting();
+        ct.ThrowIfCancellationRequested();
+        if (!await QuitAsync(h, default)) throw new InvalidOperationException("restart.noAnswer");
+        for (var end = h.Clock().AddMinutes(3); h.Running(); await h.Delay(TimeSpan.FromSeconds(2), default))
+        {
+            if (h.Clock() < end) continue;
+            if (h.Flag.Length > 0) File.Delete(h.Flag);
+            throw new InvalidOperationException("restart.notStopped");
+        }
+    }
+
+    /// <summary>The last message, a saved world, the flag for the start script (when there is one) and quit.</summary>
+    private static async Task<bool> QuitAsync(Host h, CancellationToken ct)
+    {
         await Say(h, "servermsg " + PzCfg.Core.Rcon.Quote(h.NowText));
         await Say(h, "save");
         await h.Delay(TimeSpan.FromSeconds(5), ct);
-        Directory.CreateDirectory(Path.GetDirectoryName(h.Flag)!);
-        File.WriteAllText(h.Flag, at.ToString("O", CultureInfo.InvariantCulture));
+        if (h.Flag.Length > 0)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(h.Flag)!);
+            File.WriteAllText(h.Flag, h.Clock().ToString("O", CultureInfo.InvariantCulture));
+        }
         for (var i = 0; i < 3; i++)
         {
-            if (await Say(h, "quit")) { h.Log("Quit sent; the start script starts the server again."); return 0; }
+            if (await Say(h, "quit")) return true;
             await h.Delay(TimeSpan.FromSeconds(10), ct);
-            if (!h.Running()) return 0;
+            if (!h.Running()) return true;
         }
-        File.Delete(h.Flag);
-        h.Log("Could not quit the server over RCON; it keeps running.");
-        return 1;
+        if (h.Flag.Length > 0) File.Delete(h.Flag);
+        return false;
     }
 
     private static async Task<bool> Say(Host h, string command)

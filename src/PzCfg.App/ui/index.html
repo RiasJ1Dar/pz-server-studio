@@ -54,6 +54,7 @@
     <button class="rail-btn" data-view="world" id="tabWorld" data-tip="wlHintWorldText"><svg><use href="#i-stairs"/></svg><span data-t="viewWorld"></span></button>
     <button class="rail-btn" data-view="mods" id="tabMods" data-tip="wlHintModsText"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
     <button class="rail-btn" data-view="players" id="tabPlayers" data-tip="wlHintPlayersText"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
+    <button class="rail-btn" data-view="livemap" id="tabLive" data-tip="wlHintLiveText"><svg><use href="#i-pin"/></svg><span data-t="viewLive"></span></button>
     <button class="rail-btn" data-view="server" id="tabServer" data-tip="wlHintServerText"><svg><use href="#i-server"/></svg><span data-t="viewServer"></span></button>
     <button class="rail-btn" id="backupsBtn" data-tip="wlHintBackupsText"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
     <button class="rail-btn" id="mcpBtn" data-tip="tipMcp"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
@@ -140,6 +141,11 @@
       <div id="worldStrip" class="world-strip-box" hidden></div>
       <main id="worldMain" class="main world-main" tabindex="-1"></main>
     </section>
+    <section class="view world-view" id="view-livemap" hidden>
+      <div id="liveBox" class="worlded-box" hidden></div>
+      <div id="liveStrip" class="world-strip-box" hidden></div>
+      <main id="liveMain" class="main live-main" tabindex="-1"></main>
+    </section>
     <section class="view" id="view-server" hidden>
       <main id="serverMain" class="main server-main" tabindex="-1">
         <div id="consoleMain" class="console-main"></div>
@@ -162,6 +168,7 @@
 <script src="launch.js"></script>
 <script src="players.js"></script>
 <script src="console.js"></script>
+<script src="livemap.js"></script>
 <script src="modnews.js"></script>
 <script src="status.js"></script>
 <script src="tips.js"></script>

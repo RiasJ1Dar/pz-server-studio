@@ -32,7 +32,7 @@ const S = {
   target: localStorage.getItem('target') === 'save' ? 'save' : 'server', servers: [], saves: [],
 };
 // Pages that only a server has.
-const SERVER_VIEWS = ['map', 'world', 'mods', 'players', 'server'];
+const SERVER_VIEWS = ['map', 'world', 'mods', 'players', 'livemap', 'server'];
 const $ = id => document.getElementById(id);
 
 function t(key, ...args) {
@@ -108,6 +108,7 @@ function applyTexts() {
   if (window.LaunchView) window.LaunchView.texts();
   if (window.PlayersView) window.PlayersView.texts();
   if (window.ConsoleView) window.ConsoleView.texts();
+  if (window.LiveMap) window.LiveMap.texts();
   if (window.ServerStatus) window.ServerStatus.paint();
   if (window.ModNews) window.ModNews.texts();
   if (window.Welcome) window.Welcome.texts();
@@ -201,7 +202,7 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
-const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', server: 'tabServer' };
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', livemap: 'tabLive', server: 'tabServer' };
 const OLD_VIEWS = { launch: 'server', console: 'server' }; // remembered by versions up to 0.9.1
 // A folded part of a page: what was opened stays open when the page is drawn again, and keeps the focus.
 const FOLDS = {};
@@ -256,6 +257,8 @@ function showView(v) {
   if (S.view === 'server' && window.LaunchView) window.LaunchView.show();
   if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
   if (S.view === 'server' && window.ConsoleView) window.ConsoleView.show();
+  if (S.view === 'livemap') window.LiveMap?.show();
+  if (S.view === 'players' || S.view === 'server') window.LiveMap?.visible();
   if (window.Tips) { window.Tips.hide(); window.Tips.visit(S.view); }
 }
 
@@ -300,7 +303,7 @@ function paintTarget() {
   }
   $('server').setAttribute('aria-label', t(S.target === 'save' ? 'saveLabel' : 'server'));
   $('server').dataset.tip = S.target === 'save' ? 'tipSaves' : 'tipServer';
-  for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save';
+  for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save' || v === 'livemap' && !S.init?.liveMap;
   $('serversBtn').hidden = $('serversBtn2').hidden = S.target === 'save';
   if (S.target === 'save' && SERVER_VIEWS.includes(S.view)) showView('settings');
 }
@@ -331,6 +334,7 @@ function applyState(data, keepPending = false) {
   if (window.LaunchView) window.LaunchView.serverChanged();
   if (window.PlayersView) window.PlayersView.serverChanged();
   if (window.ConsoleView) window.ConsoleView.serverChanged();
+  if (window.LiveMap) window.LiveMap.serverChanged();
   if (window.ServerStatus) window.ServerStatus.serverChanged();
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
