@@ -40,7 +40,7 @@
 
 ### Жива карта і планшет адміна
 
-- **Жива карта**: вкладка показує, де зараз гравці й машини, і дає адмінські дії: телепорт, лікування, видача предметів, невидимість і безсмертя. Це мод [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) і його служба, вбудована в програму. Кнопка «Увімкнути на сервері» сама додає моди й вмикає RCON.
+- **Жива карта**: вкладка показує, де зараз гравці й машини, і дає адмінські дії: телепорт, лікування, видача предметів, невидимість і безсмертя. Це мод [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) і його служба, вбудована в програму. Кнопка «Увімкнути живу карту» сама додає моди й вмикає RCON.
 - **З телефона**: службу можна відкрити для домашньої мережі, вхід за кодом. Вона працює й після закриття програми. За позначкою «Запускати разом із Windows» вона стартує сама й після перезавантаження комп'ютера.
 - **Разом з рештою програми**: гравця зі списку «Сервер» чи «Гравці» можна показати на карті, а з карти відкрити його картку, поставити точку появи або відкрити місце в редакторі світу.
 - **Запити з гри**: адмін з планшетом LiveMap може попросити копію світу, оновлення модів, перезапуск або зупинку з попередженням гравцям. Виконує їх програма, тож вона має бути відкрита. Перезапуск діє для сервера, запущеного з програми, а зупинка й оновлення модів — для будь-якого окремого сервера, але не для «Хосту» з гри.
@@ -208,7 +208,7 @@ The same window has everything a **Project Zomboid (Build 42)** server needs: se
 
 ### Live map and the admin tablet
 
-- **Live map**: the tab shows where players and vehicles are now and gives admin actions: teleport, heal, give items, invisibility and god mode. It is the [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) mod and its service, built into the app. The "Turn on for the server" button adds the mods and turns on RCON.
+- **Live map**: the tab shows where players and vehicles are now and gives admin actions: teleport, heal, give items, invisibility and god mode. It is the [LiveMap](https://steamcommunity.com/sharedfiles/filedetails/?id=3857724728) mod and its service, built into the app. The "Turn on the live map" button adds the mods and turns on RCON.
 - **From a phone**: the service can be opened to the home network, with a sign-in code. It keeps running after the app is closed. With "Start with Windows" on, it also comes back by itself after the computer restarts.
 - **Together with the rest of the app**: a player from the Server or Players list can be shown on the map; from the map you can open the player's card, add a spawn point or open the place in the world editor.
 - **Requests from the game**: an admin with the LiveMap tablet can ask for a world copy, a mod update, a restart or a stop with a warning to players. The app does the work, so it has to be open. Restart works for a server started from the app; stop and mod update work for any separate dedicated server, but not for one hosted from the game.
