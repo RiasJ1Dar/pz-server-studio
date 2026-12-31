@@ -1,6 +1,6 @@
 // The "World" page: what the server's world lacks of its mods, and what the page offers for it.
 T.run(async () => {
-  const mod = (id, more) => ({ id, name: id, inEditor: true, built: true, stale: false, maps: [], lift: false, basements: 0, installed: true, linked: false, upToDate: true, inMods: true, newWorld: [], spawns: [], spawnMissing: 0, spawnHere: false, ...more });
+  const mod = (id, more) => ({ id, name: id, inEditor: true, project: true, built: true, stale: false, maps: [], lift: false, basements: 0, installed: true, linked: false, upToDate: true, inMods: true, newWorld: [], spawns: [], spawnMissing: 0, spawnHere: false, ...more });
   const reset = { mods: ['Town'], added: ['Town: cellar'], present: 0, refused: [], chunks: 12, chunkList: [], edits: 0, wholeMap: true };
   const state = {
     server: App.S.server, mods: [mod('City', { newWorld: ['alone', 'zones'] }), mod('Town', { newWorld: ['zones'] }), mod('Plain'), mod('Off', { inMods: false, newWorld: ['alone'] })],
@@ -27,6 +27,17 @@ T.run(async () => {
   await T.until(() => T.button(page, App.t('worldResetBtn')) && !T.button(page, App.t('worldResetBtn')).disabled);
   T.button(page, App.t('worldResetBtn')).click();
   await T.wait('the question about rebuilding names the whole new map', () => said.join() === 'new,reset' && T.asked[1].includes(App.t('worldResetWholeMap')), () => T.asked[1]);
+
+  // An old map just turned into a B42 mod: no project, not on the server yet
+  Object.assign(state, { reset: null, mods: [mod('Plain'), mod('Old_B42', { project: false, installed: false, upToDate: false, inMods: false, maps: ['Old'] }), mod('Draft', { installed: false, upToDate: false, inMods: false })] });
+  window.__fake.worldInstall = p => { said.push('install ' + p.modId); state.mods[1] = mod('Old_B42', { project: false }); return { ok: true, backup: null }; };
+  dispatchEvent(new CustomEvent('host:editorConverted'));
+  const chips = () => [...page.querySelectorAll('.ws-mod')].map(c => c.title).join();
+  await T.wait('a converted map is offered at once, a project not', () => chips() === 'Plain,Old_B42' && T.button(page, App.t('worldInstall')), chips);
+  T.check('there is no project to open', page.querySelectorAll('.ws-mod')[1].querySelectorAll('button').length === 1, page.querySelectorAll('.ws-mod')[1].outerHTML);
+  await T.shot('converted');
+  T.button(page, App.t('worldInstall')).click();
+  await T.wait('and is put on the server', () => said.at(-1) === 'install Old_B42' && !T.button(page, App.t('worldInstall')), () => said.join());
 
   Object.assign(state, { reset: null, mods: [mod('Plain')] });
   await T.view('settings'); await T.view('world');

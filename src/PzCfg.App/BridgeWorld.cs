@@ -204,6 +204,7 @@ public sealed partial class Bridge
                 ["id"] = m.Id,
                 ["name"] = m.Name,
                 ["inEditor"] = s is not null,
+                ["project"] = s?.Project ?? false,
                 ["built"] = s?.Built ?? d!.Built,
                 ["stale"] = s?.Stale ?? false,
                 ["maps"] = new JsonArray(m.Maps.Select(x => (JsonNode)x).ToArray()),

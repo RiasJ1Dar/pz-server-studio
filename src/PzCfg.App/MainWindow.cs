@@ -92,7 +92,7 @@ public sealed class MainWindow : Window
                 if (_bridge.EditorHost is null) e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
                 else
                 {
-                    if (_worldedHost != _bridge.EditorHost) { _worldedHost = _bridge.EditorHost; _worlded = new WorldEditorProxy(_worldedHost); }
+                    if (_worldedHost != _bridge.EditorHost) { _worldedHost = _bridge.EditorHost; _worlded = new WorldEditorProxy(_worldedHost) { Converted = () => _bridge.Push?.Invoke("""{"event":"editorConverted"}""") }; }
                     _worlded!.Serve(core, e);
                 }
             }

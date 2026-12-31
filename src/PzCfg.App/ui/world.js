@@ -129,7 +129,7 @@ window.WorldView = (() => {
         el('span', { text: m.installed ? t('worldUpdate') : t('worldInstall') })));
     else if (m.installed && !m.inMods)
       acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'worldInstalledOff', disabled: W.busy, onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldEnable') })));
-    if (m.inEditor) acts.append(el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipEditMod', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
+    if (m.project) acts.append(el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipEditMod', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
     return el('div', { class: 'world-mod' },
       el('div', { class: 'head' }, el('b', { text: m.name }), m.name !== m.id ? el('span', { class: 'muted mono', text: m.id }) : null, el('span', { class: 'tags' }, ...tags)),
       el('p', { class: cls, text: status }),
@@ -202,15 +202,16 @@ window.WorldView = (() => {
   // The server under the embedded editor: its world mods, the Bunker Lift and the world itself, in one line.
   function strip(s) {
     const box = el('div', { class: 'world-strip' }, el('b', { text: t('worldStripServer', A.S.server) }));
-    const onServer = s.mods.filter(m => m.installed);
+    // An old map the editor turned into a B42 mod has no project, so the editor's own "Put on the server" is not there for it.
+    const onServer = s.mods.filter(m => m.installed || (m.inEditor && m.built && !m.project));
     if (!onServer.length) box.append(el('span', { class: 'hint', text: t('worldStripNone') }));
     for (const m of onServer) {
       const chip = el('span', { class: 'ws-mod', title: m.id });
       chip.append(el('span', { text: m.name }));
       if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
-      else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldNewer'), onclick: () => install(m) }, el('span', { text: t('worldUpdate') })));
+      else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t(m.installed ? 'worldNewer' : 'worldNotInstalled'), onclick: () => install(m) }, el('span', { text: t(m.installed ? 'worldUpdate' : 'worldInstall') })));
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
-      if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), 'aria-label': t('worldEdit') + ': ' + m.name, onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
+      if (m.project) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), 'aria-label': t('worldEdit') + ': ' + m.name, onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
       // What the server's world cannot take from this mod: all of it (a world of its own, a town in place of the game's), or only its zones
       const lacks = m.inMods ? m.newWorld ?? [] : [];
       if (lacks.length) chip.append(' ', el('span', { class: lacks.some(onlyNew) ? 'warn-text' : 'hint', 'data-lacks': lacks.join(' '),
@@ -390,6 +391,8 @@ window.WorldView = (() => {
     if (d && d.source === 'pzwe' && d.type === 'ready' && A.S.view === 'world' && W.state)
       guard(() => load(true));
   });
+
+  window.addEventListener('host:editorConverted', () => { if (A.S.view === 'world') guard(() => load(true)); });
 
   // A place from the live map or from the tablet in the game.
   async function goto(x, y) {

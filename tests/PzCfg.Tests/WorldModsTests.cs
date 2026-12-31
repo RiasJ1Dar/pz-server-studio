@@ -173,6 +173,20 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void AnOldMapTheEditorTurnedIntoAModIsAWorldModWithoutAProject()
+    {
+        Write(@"work\mods\Fort_B42\42\mod.info", "name=Fort (B42)\nid=Fort_B42\n");
+        Write(@"work\mods\Fort_B42\42\media\maps\Fort Old\map.info", "title=Fort\n");
+        Assert.Null(WorldMods.Read(Path.Combine(root, @"work\mods\Fort_B42")));  // someone else's map mod
+        Write(@"work\mods\Fort_B42\common\media\maps\Fort Old\worlded.txt", "The map is in 42/media/maps/Fort Old.\n");
+        var mod = Assert.Single(WorldMods.List(Path.Combine(root, @"work\mods")));
+        Assert.Equal(("Fort (B42)", true, false, false), (mod.Name, mod.Built, mod.Stale, mod.Project));
+        var dir = WorldMods.Install(mod.Dir, Path.Combine(root, @"profile\mods"), Path.Combine(root, @"profile\pzcfg-backups\_mods")).Dir;
+        Assert.Equal(["Fort Old"], WorldMods.Read(dir)!.Maps);
+        Assert.True(WorldMods.Read(BuiltMod(@"work\mods", "Own"))!.Project);
+    }
+
+    [Fact]
     public void AModOfMapFilesAloneIsStillAWorldModOnTheServer()
     {
         Write(@"work\mods\Moved\worlded-project.json", """{"mod_id":"Moved","placements":[]}""");

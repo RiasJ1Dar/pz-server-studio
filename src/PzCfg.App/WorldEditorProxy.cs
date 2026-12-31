@@ -7,6 +7,8 @@ using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Web.WebView2.Core;
 using PzCfg.Core;
 
@@ -25,6 +27,20 @@ public sealed class WorldEditorProxy(WorldEditorHost host)
     /// <summary>True for paths this proxy answers: /worlded and everything under /worlded/.</summary>
     public static bool Handles(string absolutePath) =>
         absolutePath == "/worlded" || absolutePath.StartsWith(Prefix, StringComparison.Ordinal);
+
+    /// <summary>The editor turned an old map into a B42 mod: the "World" page can offer it to the server.</summary>
+    public Action? Converted { get; init; }
+    private string? _converted;  // the answer told about: the page may ask for the same one again
+
+    private void TellConverted(byte[] answer)
+    {
+        try
+        {
+            if (JsonNode.Parse(answer) is not JsonObject j || j["state"]?.GetValue<string>() != "done") return;
+            if (_converted != (_converted = j["started"]?.ToJsonString() ?? "")) Converted?.Invoke();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }  // not an answer this app knows
+    }
 
     /// <summary>
     /// Call from WebResourceRequested when <see cref="Handles"/> is true:
@@ -71,6 +87,7 @@ public sealed class WorldEditorProxy(WorldEditorHost host)
 
         using var r = await host.SendAsync(method, rest, body, lang);
         var bytes = await r.Content.ReadAsByteArrayAsync();  // tiles and previews are small; a stream could outlive the response
+        if (r.IsSuccessStatusCode && uri.AbsolutePath == Prefix + "api/mod_convert_status") TellConverted(bytes);
         var headers = new StringBuilder();
         foreach (var name in PassResponse)
         {

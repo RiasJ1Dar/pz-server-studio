@@ -122,7 +122,8 @@ public sealed record WorldMod(
     bool Stale,                        // the project was changed after the mod was built
     IReadOnlyList<string> Maps,        // its own map folders (houses moved, demolished, land cleared): they go first in Map=
     bool Lift,                         // BunkerLiftData.lua: the Bunker Lift mod is needed
-    int Basements);
+    int Basements,
+    bool Project);                     // the editor's project is there: it can be opened. An old map turned into a B42 mod has none
 
 public sealed record WorldModInstall(string Dir, string? Backup);
 
@@ -177,6 +178,10 @@ public static class WorldMods
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>The note the editor puts beside every map it writes, also beside an old B41 map it turned into a B42 mod.</summary>
+    private static bool HasEditorMap(string dir, List<string> maps) =>
+        maps.Any(m => File.Exists(Path.Combine(dir, "common", "media", "maps", m, "worlded.txt")));
+
     /// <summary>A world mod in this folder, or null when it is some other mod.</summary>
     public static WorldMod? Read(string dir)
     {
@@ -187,7 +192,7 @@ public static class WorldMods
         var editorLua = lua is not null || HasEditorLua(dir);
         var built = File.Exists(info) && (editorLua || maps.Count > 0);
         // A copy on the server has no project file, and a mod of moved houses or a bare map has no Lua either.
-        var ours = File.Exists(proj) || editorLua || File.Exists(Path.Combine(V42(dir), WorldReset.FileName));
+        var ours = File.Exists(proj) || editorLua || File.Exists(Path.Combine(V42(dir), WorldReset.FileName)) || HasEditorMap(dir, maps);
         if (!ours) return null;
         var id = Path.GetFileName(Path.GetFullPath(dir).TrimEnd('\\', '/'));
         string name = id;
@@ -201,7 +206,7 @@ public static class WorldMods
         var stale = built && File.Exists(proj) && File.GetLastWriteTimeUtc(proj) > File.GetLastWriteTimeUtc(info).AddSeconds(2);
         int basements = json?["placements"] is JsonArray a ? a.Count
             : lua is null ? 0 : File.ReadAllText(lua).Split("stairDir=").Length - 1;
-        return new WorldMod(id, name, Path.GetFullPath(dir), built, stale, maps, HasLift(dir), basements);
+        return new WorldMod(id, name, Path.GetFullPath(dir), built, stale, maps, HasLift(dir), basements, File.Exists(proj));
     }
 
     private static readonly Regex LiftEntry = new(@"\{\s*key\s*=.*?floors\s*=\s*\{(?<floors>.*?)\}\s*\}\s*\)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
