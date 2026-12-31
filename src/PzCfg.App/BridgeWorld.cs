@@ -218,7 +218,8 @@ public sealed partial class Bridge
                 // The copy on the server is the one the editor built last.
                 ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Same(s.Dir, d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
-                // Mods it requires that the server's list lacks: without them the game leaves out this one too.
+                // Mods it requires that the server's list lacks. One not on this PC: the game leaves out this mod too; one that is here:
+                // the server loads it by itself, but nobody tells the players to download it.
                 ["needs"] = new JsonArray((mods.Contains(m.Id) ? ServerMods.Needs(all, m.Id, mods) : [])
                     .Select(n => (JsonNode)new JsonObject { ["name"] = n.Name, ["installed"] = n.Installed }).ToArray()),
                 ["newWorld"] = new JsonArray((newWorld.GetValueOrDefault(m.Id) ?? []).Select(x => (JsonNode)x).ToArray()),

@@ -775,7 +775,7 @@
     "worldLiftMissing": "The lifts will not work: the server has no Bunker Lift mod.",
     "worldNeeds": "lacks: {0}",
     "worldNeedsOn": "Turn on what it needs",
-    "worldNeedsOff": "\"{0}\" needs mods that are off on the server: {1}. Turn them on, so that the mod works on the server and for the players.",
+    "worldNeedsOff": "\"{0}\" needs mods that are not in the server's list: {1}. Turn them on, so that the players get them too.",
     "worldNeedsMissing": "The game will leave out \"{0}\": it needs mods that are missing here: {1}. Install them and turn them on for the server.",
     "worldInstall": "Put on the server",
     "worldUpdate": "Update on the server",

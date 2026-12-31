@@ -147,7 +147,7 @@ window.WorldView = (() => {
     await afterMods(r, t('worldInstalled', m.name));
   }
 
-  // The mod is on, but a mod it requires is not: the game then leaves out this one too.
+  // The mod is on, but a mod it requires is not in the server's list (see "needs" in BridgeWorld).
   const needsText = m => t(m.needs.every(n => n.installed) ? 'worldNeedsOff' : 'worldNeedsMissing', m.name, m.needs.filter(n => !n.installed).concat(m.needs.filter(n => n.installed)).map(n => n.name).join(', '));
   const needsButton = m => el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: needsText(m), onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldNeedsOn') }));
 
