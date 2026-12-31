@@ -127,6 +127,7 @@ window.WorldView = (() => {
     if (m.inEditor && m.built && (!m.installed || !m.upToDate))
       acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'tipInstall', disabled: W.busy, onclick: () => install(m) }, icon('download'),
         el('span', { text: m.installed ? t('worldUpdate') : t('worldInstall') })));
+    else if (m.installed && m.needs?.length && m.needs.every(n => n.installed)) acts.append(needsButton(m));
     else if (m.installed && !m.inMods)
       acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'worldInstalledOff', disabled: W.busy, onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldEnable') })));
     if (m.project) acts.append(el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipEditMod', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
@@ -135,6 +136,7 @@ window.WorldView = (() => {
       el('p', { class: cls, text: status }),
       m.stale ? el('p', { class: 'hint warn-text', text: t('worldStale') }) : null,
       m.lift && m.inMods && !s.liftMod.inMods ? el('p', { class: 'hint warn-text', text: t('worldLiftMissing') }) : null,
+      m.needs?.length ? el('p', { class: 'hint warn-text', text: needsText(m) }) : null,
       acts.childElementCount ? acts : null);
   }
 
@@ -144,6 +146,10 @@ window.WorldView = (() => {
     if (r?.modBackup) toast(t('worldModBackup', r.modBackup));
     await afterMods(r, t('worldInstalled', m.name));
   }
+
+  // The mod is on, but a mod it requires is not: the game then leaves out this one too.
+  const needsText = m => t(m.needs.every(n => n.installed) ? 'worldNeedsOff' : 'worldNeedsMissing', m.name, m.needs.filter(n => !n.installed).concat(m.needs.filter(n => n.installed)).map(n => n.name).join(', '));
+  const needsButton = m => el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: needsText(m), onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldNeedsOn') }));
 
   async function enable(m) {
     const r = await busy(() => call('worldEnable', { server: A.S.server, modId: m.id }));
@@ -208,7 +214,9 @@ window.WorldView = (() => {
     for (const m of onServer) {
       const chip = el('span', { class: 'ws-mod', title: m.id });
       chip.append(el('span', { text: m.name }));
-      if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
+      if (m.needs?.length) chip.append(' ', el('span', { class: 'warn-text', 'data-needs': '', title: needsText(m), text: '⚠ ' + t('worldNeeds', m.needs.map(n => n.name).join(', ')) }));
+      if (m.needs?.length && m.upToDate) { if (m.needs.every(n => n.installed)) chip.append(' ', needsButton(m)); }
+      else if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
       else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t(m.installed ? 'worldNewer' : 'worldNotInstalled'), onclick: () => install(m) }, el('span', { text: t(m.installed ? 'worldUpdate' : 'worldInstall') })));
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
       if (m.project) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), 'aria-label': t('worldEdit') + ': ' + m.name, onclick: () => frame().goto({ mod: m.id }) }, icon('map')));

@@ -69,6 +69,28 @@ public sealed class ModTests : IDisposable
         Assert.Null(ModLocator.ParseGameVersion("abc", 0));
     }
 
+    /// <summary>A map from the world editor that is on the server gets a new build which requires one more mod.</summary>
+    [Fact]
+    public void ANewBuildOfAModMayRequireMore()
+    {
+        var all = Sample();
+        var news = Path.Combine(_dir, "news");
+        var town = Mod(news, "TownMap", "name=Town\nid=TownMap\nrequire=\\Big\n");
+        IReadOnlyList<ModNote> No(ModInfo next, params string[] on) => ServerMods.Refusals(all, next, on, [], "Muldraugh, KY", "", Game, ServerProfile);
+        Assert.Empty(No(town, "TownMap"));
+        Assert.Equal(["Big", "Lib"], ServerMods.Needs([.. all.Where(m => m.Id != "TownMap"), town], "TownMap", ["TownMap"]).Select(n => n.Id));
+        Assert.Equal(["Lib"], ServerMods.Needs([.. all.Where(m => m.Id != "TownMap"), town], "TownMap", ["TownMap", "Big"]).Select(n => n.Id));
+
+        var lost = Mod(Path.Combine(_dir, "lost"), "TownMap", "name=Town\nid=TownMap\nrequire=NoSuch\n");
+        Assert.Equal(new ModNeed("NoSuch", "NoSuch", false), Assert.Single(ServerMods.Needs([lost], "TownMap", ["TownMap", "NoSuch"])));
+        Assert.Equal(("TownMap", "mods.requireMissing"), No(lost, "TownMap").Select(n => (n.ModId, n.Code)).Single());
+        Assert.Equal(("TownMap", "mods.requireMissing"), No(lost).Select(n => (n.ModId, n.Code)).Single());
+        // Another mod's fault does not stop an update that changes no list, but stops one that does.
+        var same = Mod(Path.Combine(_dir, "same"), "TownMap", "name=Town\nid=TownMap\n");
+        Assert.Empty(No(same, "TownMap", "OldMod"));
+        Assert.Equal("OldMod", Assert.Single(No(town, "TownMap", "OldMod")).ModId);
+    }
+
     [Fact]
     public void ReadsPlayerActiveModsOnly()
     {

@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 
 namespace PzCfg.Core;
 
+/// <summary>A mod that another one requires and the server's list lacks; Installed = it is on this PC and only has to be turned on.</summary>
+public sealed record ModNeed(string Id, string Name, bool Installed);
+
 /// <summary>A note about the server's mod set. Level: "error" (the game will not load it), "warn" or "info".</summary>
 public sealed record ModNote(string ModId, string Code, string Level, params string[] Args);
 
@@ -74,6 +77,44 @@ public static class ServerMods
     public static ModInfo? Find(IReadOnlyList<ModInfo> all, string id) =>
         all.FirstOrDefault(m => m.Id == id && !m.OldLayout)
         ?? all.FirstOrDefault(m => m.Id == id);
+
+    /// <summary>
+    /// The mods <paramref name="id"/> requires, and those they require, that are not in <paramref name="enabled"/>.
+    /// Without an installed one the game leaves out the mod itself and says so only in its log.
+    /// </summary>
+    public static IReadOnlyList<ModNeed> Needs(IReadOnlyList<ModInfo> all, string id, IReadOnlyCollection<string> enabled)
+    {
+        var res = new List<ModNeed>();
+        var seen = new HashSet<string>(StringComparer.Ordinal) { id };
+        var todo = new Queue<string>([id]);
+        while (todo.TryDequeue(out var x))
+            foreach (var r in Find(all, x)?.Require ?? [])
+            {
+                if (!seen.Add(r)) continue;
+                var mod = Find(all, r);
+                if (mod is null || !enabled.Contains(r)) res.Add(new ModNeed(r, mod?.Name ?? r, mod is not null));
+                todo.Enqueue(r);
+            }
+        return res;
+    }
+
+    /// <summary>
+    /// Why the server cannot take <paramref name="next"/>, a build of a mod that is not in its mods folder yet; empty when it can.
+    /// When the mod is on already and asks for no more mods, only what it requires counts: the list stays as it is.
+    /// </summary>
+    public static IReadOnlyList<ModNote> Refusals(IReadOnlyList<ModInfo> all, ModInfo next, IReadOnlyList<string> enabled,
+        IEnumerable<string> with, string? currentMap, string? currentWorkshop, Version game, string serverProfile)
+    {
+        var after = all.Where(m => m.Id != next.Id).Append(next).ToList();
+        var plan = Plan(after, enabled.Append(next.Id).Concat(with), currentMap, currentWorkshop, game, serverProfile);
+        var errors = plan.Notes.Where(n => n.Level == "error");
+        if (enabled.Contains(next.Id) && plan.Mods.Count == enabled.Distinct(StringComparer.Ordinal).Count())
+        {
+            var its = Needs(after, next.Id, []).Select(n => n.Id).Append(next.Id).ToHashSet(StringComparer.Ordinal);
+            errors = errors.Where(n => n.Code == "mods.requireMissing" && its.Contains(n.ModId));
+        }
+        return errors.ToList();
+    }
 
     /// <summary>
     /// Builds the server's lists for <paramref name="wanted"/> (ids in the order the user wants).

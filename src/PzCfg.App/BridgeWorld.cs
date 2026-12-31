@@ -191,6 +191,9 @@ public sealed partial class Bridge
         var dst = WorldMods.List(ProfileModsDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         var regions = SpawnRegionsOf(cfg);
         var newWorld = NeedNewWorld(cfg, mods);
+        // The world mods on the server as they are now: one linked to the editor's folder changes with every build.
+        var fresh = dst.Values.Where(m => mods.Contains(m.Id)).Select(m => ModLocator.Read(m.Dir, _ws.GameVersion, null)).OfType<ModInfo>().ToList();
+        var all = fresh.Concat(_ws.AllMods().Where(m => fresh.All(f => f.Id != m.Id))).ToList();
         var list = new JsonArray();
         foreach (var id in src.Keys.Union(dst.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
@@ -215,6 +218,9 @@ public sealed partial class Bridge
                 // The copy on the server is the one the editor built last.
                 ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Same(s.Dir, d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
+                // Mods it requires that the server's list lacks: without them the game leaves out this one too.
+                ["needs"] = new JsonArray((mods.Contains(m.Id) ? ServerMods.Needs(all, m.Id, mods) : [])
+                    .Select(n => (JsonNode)new JsonObject { ["name"] = n.Name, ["installed"] = n.Installed }).ToArray()),
                 ["newWorld"] = new JsonArray((newWorld.GetValueOrDefault(m.Id) ?? []).Select(x => (JsonNode)x).ToArray()),
                 ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside, ["guess"] = x.Guess }).ToArray()),
                 ["spawnMissing"] = missing,
@@ -289,7 +295,8 @@ public sealed partial class Bridge
         var all = _ws.AllMods(refresh: true);
         var plan = ServerMods.Plan(all, wanted, cfg.Ini.Get("Map"), string.Join(';', workshop), _ws.GameVersion, _ws.ProfileDir);
         // A mod already on the server may have got a map since (or its map became a world of its own): then Map= changes too.
-        if (wanted.Count == current.Count && workshop.Count == items.Count
+        // Its new build may also require a mod the server lacks.
+        if (wanted.Count == current.Count && plan.Mods.Count == wanted.Count && workshop.Count == items.Count
             && plan.Map.SequenceEqual(ServerMods.ParseList(cfg.Ini.Get("Map"), false)))
         {
             WorldRefresh.RememberFree(cfg, all);  // the mod itself may be a new build
@@ -301,10 +308,38 @@ public sealed partial class Bridge
         {
             ["ok"] = r.Ok,
             ["error"] = r.Error is null ? null : Texts.Error(new ValueError(r.Error)),
-            ["notes"] = new JsonArray(plan.Notes.Where(n => n.Level == "error")
-                .Select(n => (JsonNode)$"{all.FirstOrDefault(m => m.Id == n.ModId)?.Name ?? n.ModId}: {Texts.Error(new ValueError(n.Code, n.Args))}").ToArray()),
+            ["notes"] = ModErrors(plan.Notes.Where(n => n.Level == "error"), all),
             ["backup"] = r.BackupDir,
         };
+    }
+
+    private JsonArray ModErrors(IEnumerable<ModNote> errors, IReadOnlyList<ModInfo> all) =>
+        new(errors.Select(n => (JsonNode)$"{all.FirstOrDefault(m => m.Id == n.ModId)?.Name ?? n.ModId}: {Texts.Error(new ValueError(n.Code, n.Args))}").ToArray());
+
+    /// <summary>
+    /// Copies the mod the editor built in <paramref name="src"/> onto the server and turns it on with the mods it requires.
+    /// Nothing is copied when the server cannot take it: a new build that needs a mod not on this PC would take the map
+    /// away from a server where the old one works.
+    /// </summary>
+    private JsonObject InstallWorldMod(ServerConfig cfg, string src)
+    {
+        if (WorldMods.Read(src) is { Built: true } built && ModLocator.Read(src, _ws.GameVersion, null) is { } next)
+        {
+            var all = _ws.AllMods(refresh: true);
+            var no = ServerMods.Refusals(all, next, ServerMods.ParseList(cfg.Ini.Get("Mods")), built.Lift ? [BunkerLift.ModId] : [],
+                cfg.Ini.Get("Map"), cfg.Ini.Get("WorkshopItems"), _ws.GameVersion, _ws.ProfileDir);
+            if (no.Count > 0)
+                return new JsonObject { ["ok"] = false, ["error"] = Texts.Error(new ValueError("mods.hasErrors")), ["notes"] = ModErrors(no, [next, .. all]) };
+        }
+        WorldModInstall w;
+        try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+        var mod = WorldMods.Read(w.Dir)!;
+        var res = AddServerMods(cfg, [mod.Id], mod.Lift);
+        res["dir"] = w.Dir;
+        res["modBackup"] = w.Backup;
+        res["name"] = mod.Name;
+        return res;
     }
 
     /// <summary>Copies the editor's built mod onto the server (the old copy is backed up) and turns it on.</summary>
@@ -315,15 +350,7 @@ public sealed partial class Bridge
         var mods = EditorModsDir() ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.noEditor")));
         if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id is "." or "..")
             throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
-        var src = Path.Combine(mods, id);
-        WorldModInstall w;
-        try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
-        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
-        var mod = WorldMods.Read(w.Dir)!;
-        var res = AddServerMods(cfg, [mod.Id], mod.Lift);
-        res["dir"] = w.Dir;
-        res["modBackup"] = w.Backup;
-        return res;
+        return InstallWorldMod(cfg, Path.Combine(mods, id));
     }
 
     /// <summary>
@@ -335,15 +362,7 @@ public sealed partial class Bridge
         var cfg = _ws.Open(p["server"]!.GetValue<string>());
         var src = EditorHost?.ModFolder(p["modId"]?.GetValue<string>(), p["dir"]?.GetValue<string>())
                   ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
-        WorldModInstall w;
-        try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
-        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
-        var mod = WorldMods.Read(w.Dir)!;
-        var res = AddServerMods(cfg, [mod.Id], mod.Lift);
-        res["dir"] = w.Dir;
-        res["modBackup"] = w.Backup;
-        res["name"] = mod.Name;
-        return res;
+        return InstallWorldMod(cfg, src);
     }
 
     /// <summary>Turns on a world mod that is already in the profile's mods folder.</summary>

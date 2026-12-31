@@ -42,6 +42,19 @@ T.run(async () => {
   T.button(page, App.t('worldInstall')).click();
   await T.wait('and is put on the server', () => said.at(-1) === 'install Old_B42' && !T.button(page, App.t('worldInstall')), () => said.join());
 
+  // A map whose new build requires more mods than the server's list has
+  Object.assign(state, { mods: [mod('Lone', { needs: [{ name: 'Tiles', installed: true }, { name: 'Gone', installed: false }] }), mod('Easy', { needs: [{ name: 'Tiles', installed: true }] }), mod('Plain', { needs: [] })] });
+  await T.view('settings'); await T.view('world');
+  const needs = () => [...page.querySelectorAll('[data-needs]')];
+  await T.wait('mods that lack a required one are marked, without the tick', () => needs().length === 2 && [...page.querySelectorAll('.ws-mod')].map(c => c.textContent.includes('✓')).join() === 'false,false,true', () => page.textContent);
+  T.check('one that is not installed is named first', needs()[0].title === App.t('worldNeedsMissing', 'Lone', 'Gone, Tiles') && needs()[1].title === App.t('worldNeedsOff', 'Easy', 'Tiles'), needs().map(n => n.title).join(' | '));
+  const on = () => [...page.querySelectorAll('.ws-mod')].filter(c => T.button(c, App.t('worldNeedsOn'))).map(c => c.title).join();
+  T.check('only what is on this PC can be turned on', on() === 'Easy', on());
+  await T.shot('needs');
+  window.__fake.worldEnable = p => { said.push('enable ' + p.modId); state.mods[1] = mod('Easy'); return { ok: true, backup: null }; };
+  T.button(page, App.t('worldNeedsOn')).click();
+  await T.wait('and it is turned on', () => said.at(-1) === 'enable Easy' && needs().length === 1, () => said.join());
+
   Object.assign(state, { reset: null, mods: [mod('Plain')] });
   await T.view('settings'); await T.view('world');
   await T.wait('nothing is offered when the world has it all', () => !lacks().length && !page.querySelector('[data-act="new-world"]') && !T.button(page, App.t('worldResetBtn')), () => page.textContent);
