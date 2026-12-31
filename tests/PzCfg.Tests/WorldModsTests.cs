@@ -186,6 +186,32 @@ public class WorldModsTests : IDisposable
         Assert.True(WorldMods.Read(BuiltMod(@"work\mods", "Own"))!.Project);
     }
 
+    /// <summary>Editor 0.9.7 makes mods\Old_Tiles of an old mod's tiles and requires it in the map's mod.</summary>
+    [Fact]
+    public void TheTilesTheEditorMadeOfAnOldModComeAlong()
+    {
+        var game = new Version(42, 23, 0);
+        Write(@"work\mods\Town\42\mod.info", "name=Town\nid=Town\nrequire=\\Old_Tiles,\\Lib,\\No:Such\n");
+        Write(@"work\mods\Old_Tiles\42\mod.info", "name=Old (tiles for B42)\nid=Old_Tiles\n");
+        Write(@"work\mods\Old_Tiles\42\media\old.tiles", "1");
+        Write(@"work\mods\Old_Tiles\worlded-tiles.json", "{}");
+        Write(@"work\mods\Lib\42\mod.info", "name=Lib\nid=Lib\n");  // not the editor's own: nothing to copy
+        var tiles = Assert.Single(WorldMods.TileMods(Path.Combine(root, @"work\mods\Town"), game));
+        Assert.Equal(("Old_Tiles", null), (tiles.Id, tiles.WorkshopId));
+        Assert.Empty(WorldMods.TileMods(Path.Combine(root, @"work\mods\Lib"), game));
+        Assert.Null(WorldMods.Read(tiles.Root));  // not a map of its own on the World page
+
+        var (mods, backups) = (Path.Combine(root, @"profile\mods"), Path.Combine(root, @"profile\pzcfg-backups\_mods"));
+        WorldMods.InstallTiles(tiles, mods, backups);
+        Assert.True(WorldMods.Same(tiles.Root, Path.Combine(mods, "Old_Tiles")));
+        WorldMods.InstallTiles(tiles, mods, backups);
+        Assert.Empty(Directory.GetDirectories(backups));  // the same one is left alone
+        Write(@"work\mods\Old_Tiles\42\media\old.tiles", "22");
+        WorldMods.InstallTiles(tiles, mods, backups);
+        Assert.Equal("22", File.ReadAllText(Path.Combine(mods, @"Old_Tiles\42\media\old.tiles")));
+        Assert.Single(Directory.GetDirectories(backups));
+    }
+
     [Fact]
     public void AModOfMapFilesAloneIsStillAWorldModOnTheServer()
     {

@@ -374,19 +374,49 @@ public static class WorldMods
     {
         var mod = Read(srcDir) ?? throw new InvalidOperationException("world.notWorldMod");
         if (!mod.Built) throw new InvalidOperationException("world.notBuilt");
-        var dst = Path.Combine(profileModsDir, mod.Id);
+        return Copy(srcDir, mod.Id, profileModsDir, backupRoot);
+    }
+
+    /// <summary>The editor's mark in a mod it made of an old mod's tiles alone (mods\&lt;id&gt;_Tiles, editor 0.9.7+).</summary>
+    public const string TilesMark = "worlded-tiles.json";
+
+    /// <summary>
+    /// The tile mods the editor made, beside <paramref name="srcDir"/> in its mods folder, that this mod requires. They are not
+    /// in the Workshop and in no mods folder of the game: they go onto the server together with the mod.
+    /// </summary>
+    public static IReadOnlyList<ModInfo> TileMods(string srcDir, Version game)
+    {
+        try
+        {
+            var root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(srcDir)));
+            if (root is null || ModLocator.Read(srcDir, game, null) is not { } mod) return [];
+            return mod.Require.Where(r => r.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && File.Exists(Path.Combine(root, r, TilesMark)))
+                .Select(r => ModLocator.Read(Path.Combine(root, r), game, null)).OfType<ModInfo>().Where(m => mod.Require.Contains(m.Id)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>Copies such a tile mod into the profile's mods folder, unless the same one is there; an older one goes to the backups.</summary>
+    public static void InstallTiles(ModInfo tiles, string profileModsDir, string backupRoot)
+    {
+        if (!Same(tiles.Root, Path.Combine(profileModsDir, tiles.Id))) Copy(tiles.Root, tiles.Id, profileModsDir, backupRoot);
+    }
+
+    private static WorldModInstall Copy(string srcDir, string id, string profileModsDir, string backupRoot)
+    {
+        var dst = Path.Combine(profileModsDir, id);
         if (Directory.Exists(dst) && SameFolder(srcDir, dst)) return new WorldModInstall(dst, null);
         string? backup = null;
         if (Directory.Exists(dst))
         {
-            backup = Path.Combine(backupRoot, mod.Id + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+            backup = Path.Combine(backupRoot, id + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(backupRoot);
             MoveMod(dst, backup);
             BackupSpace.PruneMods(backupRoot);
         }
         // Not in the mods folder: a running server or game watches it and every folder made in it, and a folder
         // whose subfolder is watched cannot be renamed.
-        var tmp = Path.Combine(backupRoot, mod.Id + ".pzcfg-tmp");
+        var tmp = Path.Combine(backupRoot, id + ".pzcfg-tmp");
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
         try
         {

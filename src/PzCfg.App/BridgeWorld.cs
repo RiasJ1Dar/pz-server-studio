@@ -192,7 +192,9 @@ public sealed partial class Bridge
         var regions = SpawnRegionsOf(cfg);
         var newWorld = NeedNewWorld(cfg, mods);
         // The world mods on the server as they are now: one linked to the editor's folder changes with every build.
-        var fresh = dst.Values.Where(m => mods.Contains(m.Id)).Select(m => ModLocator.Read(m.Dir, _ws.GameVersion, null)).OfType<ModInfo>().ToList();
+        var tiles = src.Values.Where(m => m.Built).ToDictionary(m => m.Id, m => WorldMods.TileMods(m.Dir, _ws.GameVersion), StringComparer.OrdinalIgnoreCase);
+        var fresh = dst.Values.Where(m => mods.Contains(m.Id)).Select(m => ModLocator.Read(m.Dir, _ws.GameVersion, null)).OfType<ModInfo>()
+            .Concat(tiles.Values.SelectMany(x => x)).DistinctBy(m => m.Id).ToList();
         var all = fresh.Concat(_ws.AllMods().Where(m => fresh.All(f => f.Id != m.Id))).ToList();
         var list = new JsonArray();
         foreach (var id in src.Keys.Union(dst.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
@@ -216,7 +218,8 @@ public sealed partial class Bridge
                 ["installed"] = d is not null,
                 ["linked"] = linked,
                 // The copy on the server is the one the editor built last.
-                ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Same(s.Dir, d.Dir))),
+                ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Same(s.Dir, d.Dir)))
+                    && (s is null || !tiles.TryGetValue(s.Id, out var tm) || tm.All(x => WorldMods.Same(x.Root, Path.Combine(ProfileModsDir, x.Id)))),
                 ["inMods"] = mods.Contains(m.Id),
                 // Mods it requires that the server's list lacks. One not on this PC: the game leaves out this mod too; one that is here:
                 // the server loads it by itself, but nobody tells the players to download it.
@@ -324,16 +327,23 @@ public sealed partial class Bridge
     /// </summary>
     private JsonObject InstallWorldMod(ServerConfig cfg, string src)
     {
+        var tiles = WorldMods.TileMods(src, _ws.GameVersion);
         if (WorldMods.Read(src) is { Built: true } built && ModLocator.Read(src, _ws.GameVersion, null) is { } next)
         {
-            var all = _ws.AllMods(refresh: true);
+            // Its tiles taken from an old mod lie beside it in the editor's folder and come along.
+            var all = _ws.AllMods(refresh: true).Where(m => tiles.All(x => x.Id != m.Id)).Concat(tiles).ToList();
             var no = ServerMods.Refusals(all, next, ServerMods.ParseList(cfg.Ini.Get("Mods")), built.Lift ? [BunkerLift.ModId] : [],
                 cfg.Ini.Get("Map"), cfg.Ini.Get("WorkshopItems"), _ws.GameVersion, _ws.ProfileDir);
             if (no.Count > 0)
                 return new JsonObject { ["ok"] = false, ["error"] = Texts.Error(new ValueError("mods.hasErrors")), ["notes"] = ModErrors(no, [next, .. all]) };
         }
         WorldModInstall w;
-        try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
+        try
+        {
+            var backups = Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods");
+            foreach (var x in tiles) WorldMods.InstallTiles(x, ProfileModsDir, backups);
+            w = WorldMods.Install(src, ProfileModsDir, backups);
+        }
         catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
         var mod = WorldMods.Read(w.Dir)!;
         var res = AddServerMods(cfg, [mod.Id], mod.Lift);
