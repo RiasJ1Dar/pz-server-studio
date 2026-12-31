@@ -149,15 +149,15 @@ public class LiveMapTests : IDisposable
     [Fact]
     public void StartsWithWindowsByOneShortcut()
     {
-        using var host = new LiveMapHost(Path.Combine(root, "LiveMap тека"), null) { AutostartLink = Path.Combine(root, "Startup", "LiveMap.lnk") };
+        using var host = new LiveMapHost(Path.Combine(root, "LiveMap тека 日本"), null) { AutostartLink = Path.Combine(root, "Startup", "LiveMap.lnk") };
         Assert.False(host.Autostart);
         host.SetAutostart(true);
         host.SetAutostart(true);
         Assert.True(host.Autostart);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        dynamic link = shell.CreateShortcut(host.AutostartLink);
-        Assert.Equal(host.Exe, (string)link.TargetPath, ignoreCase: true);
-        Assert.Equal("serve", (string)link.Arguments);
+        // any letters in the path: WScript.Shell knows only those of the code page of Windows
+        var link = Shortcut.Read(host.AutostartLink);
+        Assert.Equal(host.Exe, link.Target, ignoreCase: true);
+        Assert.Equal("serve", link.Arguments);
         host.SetAutostart(false);
         host.SetAutostart(false);
         Assert.False(host.Autostart);

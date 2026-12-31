@@ -78,13 +78,7 @@ public sealed class LiveMapHost : IDisposable
     {
         if (!on) { File.Delete(AutostartLink); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(AutostartLink)!);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
-        dynamic link = shell.CreateShortcut(AutostartLink);
-        link.TargetPath = Exe;
-        link.Arguments = "serve";
-        link.WorkingDirectory = Dir;
-        link.Description = "LiveMap";
-        link.Save();
+        Shortcut.Write(AutostartLink, Exe, "serve", Dir, "LiveMap");
     }
 
     /// <summary>How long a start may take before it counts as failed.</summary>
