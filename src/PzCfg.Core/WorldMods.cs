@@ -390,7 +390,7 @@ public static class WorldMods
             foreach (var d in files.Select(f => Path.GetDirectoryName(f.To)!).Distinct()) Directory.CreateDirectory(d);
             try { Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 8 }, f => f.File.CopyTo(f.To)); }
             catch (AggregateException ex) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]); }
-            WorldReset.KeepSeen(backup, tmp, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            WorldReset.KeepSeen(backup, tmp, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(profileModsDir)))!);
             Directory.CreateDirectory(profileModsDir);
             MoveMod(tmp, dst);
         }

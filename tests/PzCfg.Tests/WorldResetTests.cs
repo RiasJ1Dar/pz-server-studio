@@ -277,7 +277,7 @@ public sealed class WorldResetTests : IDisposable
         const string noSeen = """{"api": 1, "basements": [], "chunks": [[1, 1]], "cells": [[2, 3]], "ids": {"map": "aaa", "zones": ""}}""";
         long Since(string dir) => WorldReset.Read(dir, "x")!.Ids["map"].Since;
         var first = Mod("a", noSeen);
-        WorldReset.KeepSeen(null, first, 700);
+        WorldReset.KeepSeen(null, first, 700, _root);
         Assert.Equal(700, Since(first));
         var second = Mod("b", noSeen.Replace("}}", """}, "seen": {"map": {"id": "aaa", "at": 900}}}"""));
         var file = Path.Combine(second, "42", WorldReset.FileName);
@@ -285,7 +285,7 @@ public sealed class WorldResetTests : IDisposable
         File.SetLastWriteTimeUtc(file, built);
         Assert.Equal(900, Since(second));
         var hash = WorldReset.Read(second, "x")!.Sha256;
-        WorldReset.KeepSeen(first, second, 1000);
+        WorldReset.KeepSeen(first, second, 1000, _root);
         Assert.Equal(700, Since(second));
         Assert.Equal(built, File.GetLastWriteTimeUtc(file));
         Assert.Equal(hash, WorldReset.Read(second, "x")!.Sha256);  // the date alone is not another plan
@@ -294,11 +294,40 @@ public sealed class WorldResetTests : IDisposable
         File.SetLastWriteTimeUtc(Path.Combine(plain, "42", WorldReset.FileName), DateTimeOffset.FromUnixTimeSeconds(600).UtcDateTime);
         Assert.Equal(600, Since(plain));
         var newer = Mod("n", noSeen);
-        WorldReset.KeepSeen(plain, newer, 1000);
+        WorldReset.KeepSeen(plain, newer, 1000, _root);
         Assert.Equal(600, Since(newer));
         var third = Mod("c", noSeen.Replace("aaa", "bbb"));
-        WorldReset.KeepSeen(second, third, 1200);
+        WorldReset.KeepSeen(second, third, 1200, _root);
         Assert.Equal(1200, Since(third));
+    }
+
+    [Fact]
+    public void ANoteAboutAnotherComputersGameIsNotTakenForTheServers()
+    {
+        // The editor's own numbers: hashlib.sha1(os.path.normcase(os.path.abspath(profile)).encode()).hexdigest()[:12]
+        Assert.Equal("5a6f9ddbe2b0", WorldReset.Where(@"C:\Users\Player\Zomboid"));
+        Assert.Equal("08054a371563", WorldReset.Where(@"D:/Ігри/Сервер ЇЖАК\Profile\\"));
+
+        const string note = """{"api": 1, "basements": [], "chunks": [[1, 1]], "cells": [[2, 3]], "ids": {"map": "aaa", "zones": ""}, "seen": {"map": {"id": "aaa", "at": 100}}, "where": "WHERE"}""";
+        var profile = _root;
+        long Since(string dir) => WorldReset.Read(dir, "x")!.Ids["map"].Since;
+        string At(string dir) => Path.Combine(dir, "42", WorldReset.FileName);
+
+        // Installed by the editor into this very game: its date counts.
+        var here = Mod("here", note.Replace("WHERE", WorldReset.Where(profile)));
+        WorldReset.KeepSeen(null, here, 700, profile);
+        Assert.Equal(100, Since(here));
+        // Into the author's own game before: the server has the map only from now on.
+        var there = Mod("there", note.Replace("WHERE", "5a6f9ddbe2b0"));
+        File.SetLastWriteTimeUtc(At(there), DateTimeOffset.FromUnixTimeSeconds(500).UtcDateTime);
+        Assert.Equal(500, Since(there));   // copied by hand: the time of its file
+        var hash = WorldReset.Read(there, "x")!.Sha256;
+        WorldReset.KeepSeen(null, there, 700, profile);
+        Assert.Equal(700, Since(there));
+        Assert.Contains(WorldReset.Where(profile), File.ReadAllText(At(there)));   // the editor trusts the note here
+        Assert.Equal(hash, WorldReset.Read(there, "x")!.Sha256);
+        // The markers in worlds made up to date by older versions of the app (no "where" then) stay good.
+        Assert.Equal(hash, WorldReset.Read(Mod("old", note.Replace(", \"where\": \"WHERE\"", "")), "x")!.Sha256);
     }
 
     [Fact]

@@ -67,6 +67,7 @@ public static class WorldReset
             if (!File.Exists(f)) return null;
             var bytes = File.ReadAllBytes(f);
             if (JsonNode.Parse(bytes) is not JsonObject j || j["api"]?.GetValue<int>() != 1) return null;
+            var profile = Path.GetDirectoryName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(modDir))));  // <profile>\mods\<id>
             var basements = (j["basements"] as JsonArray ?? []).OfType<JsonObject>().Select(b => new ResetBasement(
                 b["name"]!.GetValue<string>(), b["x"]!.GetValue<int>(), b["y"]!.GetValue<int>(), b["z"]!.GetValue<int>(),
                 b["w"]!.GetValue<int>(), b["h"]!.GetValue<int>(),
@@ -81,7 +82,7 @@ public static class WorldReset
                 Marks = Prints(j["marks"]), Sha256WithoutMarks = j["marks"] is null ? null : PlanHash(bytes, withoutMarks: true),
                 NewWorld = (j["new_world"] as JsonArray ?? []).Select(w => w!.GetValue<string>()).ToList(),
                 Ids = (j["ids"] as JsonObject ?? []).Select(kv => (kv.Key, Id: kv.Value?.GetValue<string>())).Where(x => !string.IsNullOrEmpty(x.Id))
-                    .ToDictionary(x => x.Key, x => (x.Id!, Since(j, x.Key, x.Id!) ?? Built(f))),
+                    .ToDictionary(x => x.Key, x => (x.Id!, Since(j, x.Key, x.Id!, profile) ?? Built(f))),
             };
             return basements.Count == 0 && chunks.Count == 0 && plan.Cells.Count == 0 && plan.Inside.Count == 0 && plan.NewWorld.Count == 0 ? null : plan;
         }
@@ -103,12 +104,20 @@ public static class WorldReset
         return res;
     }
 
-    private static long? Since(JsonObject plan, string what, string id) =>
-        plan["seen"]?[what] is JsonObject s && s["id"]?.GetValue<string>() == id ? s["at"]?.GetValue<long>() : null;
+    /// <summary>
+    /// Which game "seen" is about, as the editor writes it (from 0.9.0) in "where": a mod carried to a server takes the note of its
+    /// maker's computer along, and that one says nothing about the server.
+    /// </summary>
+    public static string Where(string profile) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile)).ToLowerInvariant())))[..12].ToLowerInvariant();
+
+    private static long? Since(JsonObject plan, string what, string id, string? profile) =>
+        plan["where"]?.GetValue<string>() is { } w && (profile is null || w != Where(profile)) ? null
+        : plan["seen"]?[what] is JsonObject s && s["id"]?.GetValue<string>() == id ? s["at"]?.GetValue<long>() : null;
 
     private static long Built(string planFile) => new DateTimeOffset(File.GetLastWriteTimeUtc(planFile)).ToUnixTimeSeconds();
 
-    /// <summary>The plan file's SHA-256 without "seen", which only says since when the game has the map: the same plan with another date is the same plan.
+    /// <summary>The plan file's SHA-256 without "seen" and "where", which only say since when which game has the map: the same plan with another date is the same plan.
     /// Without "seen" it is the hash of the file as it is (what the markers of older versions hold), unless <paramref name="asJson"/>:
     /// then only the contents count, for comparing the editor's file with its copy, which has got "seen" here.
     /// <paramref name="withoutMarks"/>: see <see cref="ResetPlan.Sha256WithoutMarks"/>.</summary>
@@ -116,7 +125,7 @@ public static class WorldReset
     {
         try
         {
-            if (JsonNode.Parse(bytes) is JsonObject j && (j.Remove("seen") | (withoutMarks && j.Remove("marks")) || asJson)) bytes = Encoding.UTF8.GetBytes(j.ToJsonString());
+            if (JsonNode.Parse(bytes) is JsonObject j && (j.Remove("seen") | j.Remove("where") | (withoutMarks && j.Remove("marks")) || asJson)) bytes = Encoding.UTF8.GetBytes(j.ToJsonString());
         }
         catch (JsonException) { }
         return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -124,9 +133,9 @@ public static class WorldReset
 
     /// <summary>
     /// Before a new build goes in place of the old one: since when the game has this very map and these zones. Kept from the
-    /// old copy while they stay the same (a world made in between has them), else what the editor wrote, else now.
+    /// old copy while they stay the same (a world made in between has them), else what the editor wrote about this very game, else now.
     /// </summary>
-    public static void KeepSeen(string? oldMod, string newMod, long now)
+    public static void KeepSeen(string? oldMod, string newMod, long now, string profile)
     {
         var f = Path.Combine(newMod, "42", FileName);
         try
@@ -138,9 +147,11 @@ public static class WorldReset
             var seen = new JsonObject();
             foreach (var (what, node) in ids)
                 if (node?.GetValue<string>() is { Length: > 0 } id)
-                    seen[what] = new JsonObject { ["id"] = id, ["at"] = (old is null ? null : Since(old, what, id)) ?? (old?["ids"]?[what]?.GetValue<string>() == id ? Built(Path.Combine(oldMod!, "42", FileName)) : (long?)null) ?? Since(j, what, id) ?? now };
-            if (JsonNode.DeepEquals(seen, j["seen"])) return;
+                    seen[what] = new JsonObject { ["id"] = id, ["at"] = (old is null ? null : Since(old, what, id, profile)) ?? (old?["ids"]?[what]?.GetValue<string>() == id ? Built(Path.Combine(oldMod!, "42", FileName)) : (long?)null) ?? Since(j, what, id, profile) ?? now };
+            var where = Where(profile);
+            if (JsonNode.DeepEquals(seen, j["seen"]) && j["where"]?.GetValue<string>() == where) return;
             j["seen"] = seen;
+            j["where"] = where;
             var time = File.GetLastWriteTimeUtc(f);
             File.WriteAllText(f, j.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             File.SetLastWriteTimeUtc(f, time);  // when it was built still counts (Pending)
