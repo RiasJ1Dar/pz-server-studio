@@ -84,7 +84,7 @@ libraries listed in that tag's notices.
 
 Copyright (c) 2026 RiasJ1Dar. Released under the MIT License.
 
-## LiveMap service 0.5.2
+## LiveMap service 0.5.3
 
 `livemap-server.exe` by RiasJ1Dar, embedded with this app's signature added and unpacked to `%LOCALAPPDATA%\Programs\LiveMap`
 (SHA-256 of the unsigned file in `build\livemap.json`). It carries:
