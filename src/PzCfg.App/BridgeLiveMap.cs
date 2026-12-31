@@ -102,8 +102,13 @@ public sealed partial class Bridge
         lock (_gate) (profile, game) = (_ws.ProfileDir, _ws.GameDir);
         await LiveMap.SetupAsync(profile, game, (p["owner"]?.GetValue<string>() ?? "").Trim(), p["lan"]?.GetValue<bool>() ?? true);
         LiveMapWanted(true);
-        if (p["autostart"]?.GetValue<bool>() is { } auto) LiveMapAutostart(auto);
-        return await LiveMapStateAsync(p);
+        // The map works without its shortcut (an antivirus may refuse one): say so, and let the page go on to the server's mods.
+        string? warning = null;
+        try { if (p["autostart"]?.GetValue<bool>() is { } auto) LiveMapAutostart(auto); }
+        catch (InvalidOperationException ex) { warning = ex.Message; }
+        var state = await LiveMapStateAsync(p);
+        if (warning is not null) state!["warning"] = warning;
+        return state;
     });
 
     private Task<JsonNode?> LiveMapStartAsync(JsonObject p) => LiveMapAsync(async () =>

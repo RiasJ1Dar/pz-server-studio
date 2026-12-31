@@ -76,7 +76,7 @@ public sealed class LiveMapHost : IDisposable
     /// <summary>Puts the shortcut there or takes it away.</summary>
     public void SetAutostart(bool on)
     {
-        if (!on) { File.Delete(AutostartLink); return; }
+        if (!on) { if (Autostart) File.Delete(AutostartLink); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(AutostartLink)!);
         Shortcut.Write(AutostartLink, Exe, "serve", Dir, "LiveMap");
     }

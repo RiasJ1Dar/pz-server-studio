@@ -124,6 +124,7 @@ window.LiveMap = (() => {
       dropFrame();
       render();
       if (missing && !s.setUp) await enable();
+      if (r.warning) toast(r.warning, true);
     }, { class: 'btn primary', id: 'lmSetup' });
     go.disabled = L.busy || !owner.value.trim();
     return panel(t('viewLive'),

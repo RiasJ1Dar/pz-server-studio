@@ -151,6 +151,7 @@ public class LiveMapTests : IDisposable
     {
         using var host = new LiveMapHost(Path.Combine(root, "LiveMap тека 日本"), null) { AutostartLink = Path.Combine(root, "Startup", "LiveMap.lnk") };
         Assert.False(host.Autostart);
+        host.SetAutostart(false);  // nothing to take away yet, not even the folder
         host.SetAutostart(true);
         host.SetAutostart(true);
         Assert.True(host.Autostart);
