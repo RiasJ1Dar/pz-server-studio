@@ -261,12 +261,12 @@ public sealed class PzTools(McpContext ctx)
         settings.Save();
     }
 
-    private string WorldOp(Func<object> f)
+    private string WorldOp(Func<object> f, string? lang = null)
     {
         try { return Json(f()); }
         catch (InvalidOperationException ex) when (ex.Message.StartsWith("world.", StringComparison.Ordinal) || ex.Message.StartsWith("backup.", StringComparison.Ordinal))
         {
-            throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+            throw new McpException(AppTexts.Load(Lang(lang)).Error(new ValueError(ex.Message)));
         }
     }
 
@@ -303,6 +303,35 @@ public sealed class PzTools(McpContext ctx)
     public string ResetWorld([Description("Server name; default: the first server")] string? server = null)
     {
         lock (ctx.Gate) return WorldOp(() => { var cfg = Open(server); return new { ok = true, putAside = WorldBackups.Reset(cfg.ProfileDir, cfg.Name) }; });
+    }
+
+    [McpServerTool(Name = "apply_mods_to_world", Destructive = true)]
+    [Description("Brings the server's mods made with the world editor (Mods=) into a world that was made before them: adds their basements and has the game make the map places they change again. " +
+                 "Whatever players built or left in those places (chunks of 8x8 squares) is gone. The server must be stopped; a copy of the world is made first (restore_world brings it back). " +
+                 "Call with preview = true first and show the user what will change. onlyNewWorld lists what an existing world cannot take: that needs reset_world.")]
+    public string ApplyModsToWorld(
+        [Description("Only say what would change; nothing is written, and the server may run")] bool preview = false,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate) return WorldOp(() =>
+        {
+            var cfg = Open(server);
+            if (!ServerWorld.Exists(cfg)) throw new InvalidOperationException("world.none");
+            var all = ctx.Workspace.AllMods(refresh: true);
+            var r = preview ? WorldRefresh.Preview(cfg, all) : WorldRefresh.Apply(cfg, all);
+            if (!preview && r.Unread.Count > 0) throw new McpException(AppTexts.Load(Lang(lang)).Error(new ValueError("world.mapNotRead", [string.Join("; ", r.Unread)])));
+            return new
+            {
+                ok = true, preview, nothing = r.Result is null,
+                mods = r.Result?.Mods, basementsAdded = r.Result?.Added,
+                basementsRefused = r.Result?.Refused.Select(x => new { mod = x.ModId, x.Name, x.X, x.Y, overlaps = x.Overlaps, atX = x.AtX, atY = x.AtY }),
+                chunks = r.Result?.Chunks.Count, chunkFiles = r.Result?.Chunks.Take(40), wholeNewMap = r.WholeMap,
+                mapsNotInMapLine = r.Unread.Count > 0 ? r.Unread : null,
+                onlyNewWorld = WorldRefresh.NeedNewWorld(cfg, all) is { Count: > 0 } n ? n : null,
+                backup = r.Backup?.Path,
+            };
+        }, lang);
     }
 
     private string PresetOp(Func<object> f)
@@ -652,7 +681,7 @@ public sealed class PzTools(McpContext ctx)
             var plan = ModsApi.Plan(ctx.Workspace, cfg, list);
             if (preview) return Json(new { preview = true, plan = ModsApi.View(plan, texts) });
             var res = ServerMods.Apply(cfg, ctx.Workspace.Schema, plan, ctx.Workspace.AllMods(), ctx.Workspace.GameDir, copyLocal);
-            if (res.Copied.Count > 0) ctx.Workspace.AllMods(refresh: true);
+            if (res.Ok) WorldRefresh.RememberFree(cfg, ctx.Workspace.AllMods(refresh: true));
             return Json(new
             {
                 ok = res.Ok,
@@ -1108,11 +1137,17 @@ public sealed class PzTools(McpContext ctx)
     }
 
     [McpServerTool(Name = "online_players", ReadOnly = true, Idempotent = true)]
-    [Description("Who is on the running server now (RCON \"players\"); host is the player hosting it from the game (Host), who cannot be kicked here. The server must run with an RCON password (enable_rcon).")]
+    [Description("Who is on the running server now (RCON \"players\"); host is the player hosting it from the game (Host), who cannot be kicked here. Also for how long the server has run (upMinutes) and the memory its Java uses of what it may use, in MB, by the game's own count. The server must run with an RCON password (enable_rcon).")]
     public Task<string> OnlinePlayers(
         [Description("Server name; default: the first server")] string? server = null,
         [Description("Language of error messages: uk or en")] string? lang = null) =>
-        RconRun(server, lang, async cfg => new { players = await RconApi.PlayersAsync(cfg), host = ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name) });
+        RconRun(server, lang, async cfg => 
+        {
+            var players = await RconApi.PlayersAsync(cfg);
+            var run = ServerProcess.Running(cfg.ProfileDir, cfg.Name);
+            var load = await RconApi.LoadAsync(cfg);
+            return new { players, host = run?.Host, upMinutes = (int?)run?.Up.TotalMinutes, memory = load is null ? null : new { usedMb = load.UsedMb, maxMb = load.MaxMb } };
+        });
 
     [McpServerTool(Name = "rcon", Destructive = true)]
     [Description("Acts on the running server through RCON: message (text to everyone), kick (user, optional text = reason), save (the world), quit (save and stop the server), or raw (command = any admin command without the slash, e.g. help, setaccesslevel \"name\" moderator). Returns the server's reply.")]

@@ -642,6 +642,7 @@ public sealed partial class Bridge
             ["spawnsChanged"] = r.SpawnsChanged,
             ["plan"] = ToNode(ModsApi.View(r.Plan, Texts)),
         };
+        if (r.Ok) WorldRefresh.RememberFree(cfg, _ws.AllMods(refresh: r.Copied.Count > 0));
         if (r.Ok) res["state"] = LoadMods(server, r.Copied.Count > 0);
         return res;
     }
@@ -874,6 +875,17 @@ public sealed partial class Bridge
 
     private readonly ModsNotFound _modsNotFound = new();
 
+    /// <summary>The last answer about a server's memory: the page asks for the players every few seconds, this need not be so fresh.</summary>
+    private (int Pid, DateTime At, ServerLoad? Load) _load;
+
+    private async Task<ServerLoad?> LoadOf(ServerConfig cfg, int pid)
+    {
+        if (_load is var l && l.Pid == pid && DateTime.UtcNow - l.At < TimeSpan.FromSeconds(l.Load is null ? 10 : 30)) return l.Load;
+        var load = await RconApi.LoadAsync(cfg);
+        _load = (pid, DateTime.UtcNow, load);
+        return load;
+    }
+
     /// <summary>Whether the server runs, its RCON settings, the mods it did not load and, when it answers, who is online.</summary>
     private async Task<JsonNode?> RconStateAsync(JsonObject p)
     {
@@ -890,6 +902,7 @@ public sealed partial class Bridge
             ["host"] = host,
             ["modsNotFound"] = run is null ? new JsonArray() : ToNode(_modsNotFound.Read(ServerLog.PathOf(cfg.ProfileDir, run.Host is not null), run.Started)),
         };
+        if (run is not null) res["upMinutes"] = (int)run.Up.TotalMinutes;
         // quick: only whether the process lives. A server that is shutting down no longer answers its remote console.
         if (running.Count > 0 && pwd.Length > 0 && port > 0 && p["quick"]?.GetValue<bool>() != true)
         {
@@ -897,6 +910,7 @@ public sealed partial class Bridge
             {
                 res["players"] = ToNode(await RconApi.PlayersAsync(cfg));
                 res["connected"] = true;
+                if (await LoadOf(cfg, running[0]) is { } load) res["memory"] = new JsonObject { ["used"] = load.UsedMb, ["max"] = load.MaxMb };
             }
             catch (RconException ex)
             {

@@ -164,6 +164,13 @@ public static class RconApi
     public static async Task<IReadOnlyList<string>> PlayersAsync(ServerConfig cfg, CancellationToken ct = default) =>
         Rcon.ParsePlayers(await RunAsync(cfg, "players", ct));
 
+    /// <summary>The server's memory by its own count, or null: it does not count, or did not answer this time.</summary>
+    public static async Task<ServerLoad?> LoadAsync(ServerConfig cfg, CancellationToken ct = default)
+    {
+        try { return ServerLoad.Parse(await RunAsync(cfg, ServerLoad.Command, ct)); }
+        catch (RconException) { return null; }
+    }
+
     /// <summary>The command for an action: message, kick, save or quit.</summary>
     public static string Command(string action, string? user = null, string? text = null) => action switch
     {

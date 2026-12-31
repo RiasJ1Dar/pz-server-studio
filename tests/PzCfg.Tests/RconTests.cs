@@ -151,6 +151,25 @@ public sealed class RconTests
     }
 
     [Fact]
+    public void MemoryComesFromTheGamesOwnCounters()
+    {
+        // As server 42.23 answered with -Xmx3g.
+        const string reply = "\nPool<CallbackStackItem>_1_reusedf: 0.0\nfps: 109.0\nmemory-total: 3221.0\nmemory-free: 1805.0\nmemory-used: 1415.0\nmemory-max: 3221.0\npool-objs-used: 0.0";
+        Assert.Equal(new ServerLoad(1415, 3221), ServerLoad.Parse(reply));
+        Assert.Null(ServerLoad.Parse(""));  // MultiplayerStatisticsPeriod=0, or nothing counted yet
+        Assert.Null(ServerLoad.Parse("Get server statistics. Use: /stats application counter"));
+        Assert.Null(ServerLoad.Parse("memory-used: 0.0\nmemory-max: 3221.0"));
+        Assert.Null(ServerLoad.Parse("memory-used: 1415.0"));
+    }
+
+    [Fact]
+    public void TimeSinceTheStartIsNeverNegative()
+    {
+        Assert.Equal(125, (int)new RunningServer(1, null, DateTime.Now.AddMinutes(-125.5)).Up.TotalMinutes);
+        Assert.Equal(TimeSpan.Zero, new RunningServer(1, null, DateTime.Now.AddMinutes(5)).Up);
+    }
+
+    [Fact]
     public void RefusedKickIsAnErrorThoughTheCommandRan()
     {
         Assert.Equal("rcon.cantKick", RconApi.ReplyError("kick", "This user can't be kicked."));

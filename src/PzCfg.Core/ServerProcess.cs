@@ -3,7 +3,11 @@ using System.Management;
 namespace PzCfg.Core;
 
 /// <summary>A server's process: when it was started, and who hosts it from the game (null: a dedicated server).</summary>
-public sealed record RunningServer(int Pid, string? Host, DateTime Started);
+public sealed record RunningServer(int Pid, string? Host, DateTime Started)
+{
+    /// <summary>For how long it has run; by UTC, so that a clock change in the night adds nothing.</summary>
+    public TimeSpan Up => DateTime.UtcNow - Started.ToUniversalTime() is { Ticks: > 0 } up ? up : TimeSpan.Zero;
+}
 
 /// <summary>Finds a running server (dedicated or hosted from the game) that uses a given profile and server name.</summary>
 public static class ServerProcess

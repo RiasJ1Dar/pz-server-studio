@@ -53,6 +53,18 @@ T.run(async () => {
   await ServerStatus.refresh(); await ConsoleView.polled(true);
   T.check('nothing is left of it when they are found', !main.textContent.includes('CoolMod') && T.$('srvMods').textContent.includes(App.t('modNewsMark')), main.textContent);
 
+  T.check('no line about the load until it is known', !T.$('srvLoad'));
+  Object.assign(server, { upMinutes: 187, memory: { used: 1415, max: 3221 } });
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+  const num = x => x.toLocaleString(App.S.lang === 'en' ? 'en-GB' : 'uk-UA');
+  T.check('how long it runs and its memory', T.$('srvLoad')?.textContent === App.t('srvUp', App.t('durHM', 3, 7)) + ' · ' + App.t('srvMemory', num(1.3), num(3)), T.$('srvLoad')?.textContent);
+  T.check('with a hint about the memory', T.$('srvLoad').querySelector('[data-tip=tipSrvMemory]'));
+  Object.assign(server, { upMinutes: 1570, memory: null });
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+  T.check('days, and no memory when the server does not tell', T.$('srvLoad').textContent === App.t('srvUp', App.t('durDH', 1, 2)), T.$('srvLoad').textContent);
+  Object.assign(server, { upMinutes: 187, memory: { used: 1415, max: 3221 } });
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+
   const kicks = [...main.querySelectorAll('button')].filter(b => b.textContent === App.t('rcKick'));
   T.check('the host cannot be kicked', kicks.length === 1, kicks.length);
   T.check('nothing is cut', !T.cut().length, T.cut().join(' | '));

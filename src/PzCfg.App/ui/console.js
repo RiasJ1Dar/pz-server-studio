@@ -129,7 +129,7 @@ window.ConsoleView = (() => {
     const ready = s.running && s.connected;
     if (ph === 'starting' || ph === 'stopping') main.append(el('div', { class: 'banner info', role: 'status', text: t(ph === 'stopping' ? 'srvStoppingHint' : 'srvStartingHint') }));
     else if (ready) main.append(onlinePanel(s));
-    else if (s.running) main.append(el('div', { class: 'banner', role: 'status' }, el('div', { text: s.error || t(rconOn(s) ? 'srvNoAnswerHint' : 'srvNoRconHint') })), rconRow(s));
+    else if (s.running) main.append(el('div', { class: 'banner', role: 'status' }, el('div', { text: s.error || t(rconOn(s) ? 'srvNoAnswerHint' : 'srvNoRconHint') }), loadLine(s)), rconRow(s));
     else main.append(stoppedPanel(s));
 
     // Any command (advanced mode), with what was sent and answered.
@@ -142,6 +142,16 @@ window.ConsoleView = (() => {
     }
     const live = window.LiveMap.logPanel();
     if (live) main.append(live);
+  }
+
+  // For how long the server has run and, when it says so itself, its memory.
+  function loadLine(s) {
+    if (s.upMinutes == null) return null;
+    const d = Math.floor(s.upMinutes / 1440), h = Math.floor(s.upMinutes / 60) % 24, m = s.upMinutes % 60;
+    const gb = mb => (mb * 1e6 / 2 ** 30)  // the same gigabytes as in the start settings
+      .toLocaleString(A.S.lang === 'en' ? 'en-GB' : 'uk-UA', { maximumFractionDigits: 1 });
+    return el('p', { class: 'hint', id: 'srvLoad' }, t('srvUp', d ? t('durDH', d, h) : h ? t('durHM', h, m) : t('durM', m)),
+      s.memory ? el('span', { 'data-tip': 'tipSrvMemory', text: ' · ' + t('srvMemory', gb(s.memory.used), gb(s.memory.max)) }) : null);
   }
 
   const rconOn = s => s.hasPassword && s.port > 0;
@@ -170,6 +180,7 @@ window.ConsoleView = (() => {
     msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     return panel([t('rcOnline', players.length),
       el('button', { class: 'btn sm', type: 'button', 'data-tip': 'tipSaveWorld', disabled: C.busy, onclick: () => run('save', {}, t('rcSaved')) }, icon('save'), el('span', { text: t('rcSave') }))],
+      loadLine(s),
       players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
         el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
         el('td', { class: 'actions' }, window.LiveMap.slot(name), s.host === name ? null : el('button', {

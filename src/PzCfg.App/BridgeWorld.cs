@@ -134,17 +134,6 @@ public sealed partial class Bridge
         }
     }
 
-    /// <summary>The plans (42\worlded-reset.json) of the server's mods, in Mods= order.</summary>
-    private List<ResetPlan> ResetPlans(IReadOnlyList<string> mods)
-    {
-        var all = _ws.AllMods();
-        return mods.Select(id => all.FirstOrDefault(m => m.Id == id) is { } m ? WorldReset.Read(m.Root, id) : null).OfType<ResetPlan>().ToList();
-    }
-
-    /// <summary>The maps of this mod that the server does not read (not in Map=): its world cannot take them yet.</summary>
-    private List<string> MapsNotRead(ServerConfig cfg, ResetPlan p) =>
-        ServerMods.MapsNotRead(cfg.Ini.Get("Map"), _ws.AllMods().FirstOrDefault(m => m.Id == p.ModId)?.MapFolders ?? []);
-
     private static JsonObject ResetNode(ResetResult r, IEnumerable<ResetPlan> plans) => new()
     {
         ["mods"] = new JsonArray(r.Mods.Select(x => (JsonNode)x).ToArray()),
@@ -161,34 +150,15 @@ public sealed partial class Bridge
     private JsonObject? ResetState(ServerConfig cfg, IReadOnlyList<string> mods)
     {
         if (!ServerWorld.Exists(cfg)) return null;
-        var save = ServerWorld.SaveDir(cfg);
-        try
-        {
-            var pending = WorldReset.Pending(save, ResetPlans(mods)).Where(p => !p.OnlyNewWorld).ToList();
-            if (pending.Count == 0) return null;
-            var r = WorldReset.Apply(save, pending, dryRun: true);
-            return r is { Added.Count: 0, Refused.Count: 0, Chunks.Count: 0 } ? null : ResetNode(r, pending);
-        }
+        try { return WorldRefresh.Preview(cfg, _ws.AllMods(), mods) is { Result: { } r } p ? ResetNode(r, p.Plans) : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
 
     /// <summary>What only a new world shows, by mod: a world of its own, a town in place of the game's, zones. See WorldReset.NeedNewWorld.</summary>
     private Dictionary<string, IReadOnlyList<string>> NeedNewWorld(ServerConfig cfg, IReadOnlyList<string> mods)
     {
-        try { return ServerWorld.Exists(cfg) ? WorldReset.NeedNewWorld(ServerWorld.SaveDir(cfg), ResetPlans(mods)) : []; }
+        try { return WorldRefresh.NeedNewWorld(cfg, _ws.AllMods(), mods); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
-    }
-
-    /// <summary>After mods went onto a stopped server: where nobody has been, nothing is left to rebuild (WorldReset.RememberFree).</summary>
-    private void RememberFree(ServerConfig cfg)
-    {
-        if (!ServerWorld.Exists(cfg) || ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0) return;
-        try
-        {
-            var now = _ws.Open(cfg.Name);
-            WorldReset.RememberFree(ServerWorld.SaveDir(cfg), ResetPlans(ServerMods.ParseList(now.Ini.Get("Mods"))).Where(p => MapsNotRead(now, p).Count == 0).ToList());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }  // only a memory: the page offers more than needed
     }
 
     /// <summary>
@@ -198,18 +168,14 @@ public sealed partial class Bridge
     private JsonObject WorldResetApply(JsonObject p)
     {
         var cfg = _ws.Open(p["server"]!.GetValue<string>());
-        var save = ServerWorld.SaveDir(cfg);
-        var pending = WorldReset.Pending(save, ResetPlans(ServerMods.ParseList(cfg.Ini.Get("Mods")))).Where(x => !x.OnlyNewWorld).ToList();
-        if (pending.Count == 0) return new JsonObject { ["ok"] = true, ["nothing"] = true };
-        // The places would be made again without the map, and the world would remember that it has it.
-        if (pending.SelectMany(x => MapsNotRead(cfg, x)).Distinct().ToList() is { Count: > 0 } unread)
-            throw new InvalidOperationException(Texts.Error(new ValueError("world.mapNotRead", [string.Join("; ", unread)])));
-        WorldBackup backup;
-        try { backup = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); }  // also refuses while the server runs
+        WorldRefreshResult r;
+        try { r = WorldRefresh.Apply(cfg, _ws.AllMods()); }
         catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
-        var node = ResetNode(WorldReset.Apply(save, pending, dryRun: false), pending);
+        if (r.Unread.Count > 0) throw new InvalidOperationException(Texts.Error(new ValueError("world.mapNotRead", [string.Join("; ", r.Unread)])));
+        if (r.Result is null) return new JsonObject { ["ok"] = true, ["nothing"] = true };
+        var node = ResetNode(r.Result, r.Plans);
         node["ok"] = true;
-        node["backup"] = backup.Path;
+        node["backup"] = r.Backup?.Path;
         return node;
     }
 
@@ -325,11 +291,11 @@ public sealed partial class Bridge
         if (wanted.Count == current.Count && workshop.Count == items.Count
             && plan.Map.SequenceEqual(ServerMods.ParseList(cfg.Ini.Get("Map"), false)))
         {
-            RememberFree(cfg);  // the mod itself may be a new build
+            WorldRefresh.RememberFree(cfg, all);  // the mod itself may be a new build
             return new JsonObject { ["ok"] = true, ["backup"] = null };
         }
         var r = ServerMods.Apply(cfg, _ws.Schema, plan, all, _ws.GameDir, true);
-        if (r.Ok) RememberFree(cfg);
+        if (r.Ok) WorldRefresh.RememberFree(cfg, _ws.AllMods(refresh: true));
         return new JsonObject
         {
             ["ok"] = r.Ok,

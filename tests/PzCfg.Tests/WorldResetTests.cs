@@ -101,6 +101,50 @@ public sealed class WorldResetTests : IDisposable
         Assert.Single(WorldReset.Pending(save, [changed]));
     }
 
+    [Fact]
+    public void RefreshTellsFirstAndCopiesTheWorldBeforeItWrites()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "Server"));
+        var ini = Path.Combine(_root, "Server", "srv.ini");
+        File.WriteAllText(ini, "Mods=m;absent\nMap=Muldraugh, KY\n");
+        File.WriteAllText(Path.Combine(_root, "Server", "srv_SandboxVars.lua"), "SandboxVars = {\n    VERSION = 6,\n}\n");
+        var root = Mod("m", Plan);
+        List<ModInfo> mods = [new("m", "M", root, [], null) { MapFolders = ["Town"] }];
+        var cfg = ServerConfig.Open(_root, "srv");
+        Assert.Null(WorldRefresh.Preview(cfg, mods).Result);  // no world yet
+
+        var save = Save(Path.Combine("Saves", "Multiplayer", "srv"), 1_700_000_000, (1019, 1542), (1019, 1543));
+        var chunk = Path.Combine(save, Bin(1019, 1542));
+        var dry = WorldRefresh.Preview(cfg, mods);
+        Assert.Equal(["Town"], dry.Unread);
+        Assert.Equal(["m: lot_bunker"], dry.Result!.Added);
+        Assert.Null(dry.Backup);
+
+        var refused = WorldRefresh.Apply(cfg, mods);  // the server does not read the mod's map: nothing is touched
+        Assert.Equal((1, null, null), (refused.Unread.Count, refused.Result, refused.Backup));
+        Assert.True(File.Exists(chunk));
+        Assert.Empty(WorldBackups.List(_root, "srv"));
+
+        File.WriteAllText(ini, "Mods=m;absent\nMap=Town;Muldraugh, KY\n");
+        cfg = ServerConfig.Open(_root, "srv");
+        var done = WorldRefresh.Apply(cfg, mods);
+        Assert.Empty(done.Unread);
+        Assert.Equal([Bin(1019, 1542)], done.Result!.Chunks);
+        Assert.False(done.WholeMap);
+        Assert.False(File.Exists(chunk));
+        Assert.True(File.Exists(Path.Combine(save, Bin(1019, 1543))));
+        Assert.True(File.Exists(Path.Combine(done.Backup!.Path, Bin(1019, 1542))));
+        Assert.Null(WorldRefresh.Apply(cfg, mods).Result);  // nothing left to bring in, and no second copy
+        Assert.Single(WorldBackups.List(_root, "srv"));
+
+        // A new build whose places nobody has seen: no copy, and it is not asked for once players have been there.
+        File.WriteAllText(Path.Combine(root, "42", WorldReset.FileName), Plan.Replace("[1019, 1542]", "[1030, 1542]"));
+        Assert.Null(WorldRefresh.Apply(cfg, mods).Result);
+        Assert.Single(WorldBackups.List(_root, "srv"));
+        Save(Path.Combine("Saves", "Multiplayer", "srv"), 1_700_000_000, (1030, 1542));
+        Assert.Null(WorldRefresh.Preview(cfg, mods).Result);
+    }
+
     private const string MapPlan = """
         {"api": 1, "basements": [], "edits": [], "chunks": [[5, 5]], "cells": [[2, 3], [-1, 0]], "new_world": ["zones"], "inside": [[70, 100]],
          "ids": {"map": "aaa", "zones": "zzz"}, "seen": {"map": {"id": "aaa", "at": 1000}, "zones": {"id": "zzz", "at": 3000}}}

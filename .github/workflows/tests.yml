@@ -1,0 +1,24 @@
+# The unit tests on every push and pull request. Those that need the game, its files or the built-in editor skip themselves here;
+# the window tests (tests/ui) are run by hand before a release.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/PzCfg.App -c Release
+      - run: dotnet test --project tests/PzCfg.Tests -c Release
