@@ -135,12 +135,15 @@ public static class ServerMods
         }
 
         // WorkshopItems: ids of installed Workshop mods in load order, then items already listed that are not ours to judge.
+        // An item whose mod is on stays too when this PC runs a copy of its own (LiveMap's installer puts one into the profile):
+        // the players still get the mod from the Workshop.
         var installedItems = all.Where(m => m.WorkshopId is not null).Select(m => m.WorkshopId!).ToHashSet(StringComparer.Ordinal);
+        var onItems = all.Where(m => m.WorkshopId is not null && order.Contains(m.Id)).Select(m => m.WorkshopId!).ToHashSet(StringComparer.Ordinal);
         var items = new List<string>();
         foreach (var (_, mod) in mods)
             if (mod?.WorkshopId is { } w && !items.Contains(w)) items.Add(w);
         foreach (var w in ParseList(currentWorkshop, false))
-            if (!installedItems.Contains(w) && !items.Contains(w)) items.Add(w);
+            if ((!installedItems.Contains(w) || onItems.Contains(w)) && !items.Contains(w)) items.Add(w);
 
         // Map: new mod maps go to the front (as the game's maps panel does), maps of mods no longer chosen go away,
         // the rest keeps its order.

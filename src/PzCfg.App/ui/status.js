@@ -8,7 +8,7 @@ window.ServerStatus = (() => {
   const POLL = 10000;
   const POLL_BUSY = 3000;
   const START_WAIT = 180000; // steamcmd may update the mods before the server's process appears
-  const STOP_WAIT = 180000; // the game itself takes about a minute to quit after it has saved the world
+  const STOP_WAIT = 900000; // the game itself takes a minute or more to quit after it has saved the world, on a hard disk over two
   const Z = { state: null, server: null, starting: 0, seen: false, stopping: 0, timer: 0, busy: false };
 
   const active = () => A.S.target === 'server' && !!A.S.server;

@@ -79,6 +79,15 @@ public sealed class ModTests : IDisposable
     }
 
     [Fact]
+    public void AnItemStaysWhenItsModRunsFromACopyOfItsOwn()
+    {
+        List<ModInfo> all = [Mod(Path.Combine(ServerProfile, "mods"), "Big", "name=Big\nid=Big\n"), .. Sample()];
+        var p = ServerMods.Plan(all, ["Big"], "Muldraugh, KY", "222;444", Game, ServerProfile);
+        Assert.Equal("222", p.WorkshopValue);   // the players get it from there; 444 (Other) is not chosen
+        Assert.Equal("", ServerMods.Plan(all, ["MyMod"], "Muldraugh, KY", "222", Game, ServerProfile).WorkshopValue.Replace("111", ""));
+    }
+
+    [Fact]
     public void PlanAddsRequiresMapsAndWorkshopItems()
     {
         var p = ServerMods.Plan(Sample(), ["Big", "TownMap", "MyMod"], "Muldraugh, KY", "999;444", Game, ServerProfile);

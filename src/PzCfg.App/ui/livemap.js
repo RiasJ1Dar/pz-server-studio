@@ -102,9 +102,9 @@ window.LiveMap = (() => {
     const auto = el('input', { type: 'checkbox', id: 'lmAuto', checked: L.state.autostart, disabled: L.busy });
     auto.addEventListener('change', () => autostart(auto.checked));
     return panel(t('viewLive'),
-      el('p', { class: 'hint', text: t('lmStopped') }),
+      el('p', { class: 'hint', text: L.state.outdated ? t('lmOutdated', L.state.bundled) : t('lmStopped') }),
       el('label', { class: 'check' }, auto, el('span', { text: t('lmAuto') })),
-      el('div', { class: 'row' }, btn('play', t('lmStart'), () => busy('liveMapStart'), { class: 'btn primary', id: 'lmStart' })));
+      el('div', { class: 'row' }, btn('play', t(L.state.outdated ? 'lmUpdateStart' : 'lmStart'), () => busy('liveMapStart'), { class: 'btn primary', id: 'lmStart' })));
   }
 
   // The first time, or for another profile, owner or phone access.

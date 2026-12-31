@@ -137,13 +137,14 @@ T.run(async () => {
   await sleep(500);
   check('and comes back with the same control drawn anew', text().includes(App.t('tipConnect')) && copy.getAttribute('aria-describedby') === 'tip', text());
   await away();
-  const chip = $('srvChip'); chip.title = 'One';
+  // A copy: the real one gets its own text back at each look at the server.
+  const chip = $('srvChip').cloneNode(true); chip.removeAttribute('id'); $('srvChip').after(chip); chip.title = 'One';
   await T.move(chip); await until(() => text().includes('One'));
   chip.title = 'Two';
   await wait('a text that changes meanwhile is taken over', () => text().includes('Two') && !chip.hasAttribute('title'), text);
   await away();
   check('and stays with the control', chip.title === 'Two', chip.title);
-  ServerStatus.paint();
+  chip.remove();
 
   // The hint of a page
   const hint = () => $('pageTip');

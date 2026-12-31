@@ -73,6 +73,11 @@ public static class ServerRestart
         public Action Quitting { get; init; } = () => { };
         /// <summary>How long to wait for the server to show up after the script started it (mods may still be updating).</summary>
         public TimeSpan StartWait { get; init; } = TimeSpan.FromMinutes(15);
+        /// <summary>
+        /// How long a server may take to end after "quit". The game writes every right of every role to its database one by one then:
+        /// two minutes and more on a hard disk. Given up too early, a restart would leave the server off.
+        /// </summary>
+        public TimeSpan StopWait { get; init; } = TimeSpan.FromMinutes(15);
     }
 
     /// <summary>
@@ -140,7 +145,7 @@ public static class ServerRestart
         h.Quitting();
         ct.ThrowIfCancellationRequested();
         if (!await QuitAsync(h, default)) throw new InvalidOperationException("restart.noAnswer");
-        for (var end = h.Clock().AddMinutes(3); h.Running(); await h.Delay(TimeSpan.FromSeconds(2), default))
+        for (var end = h.Clock() + h.StopWait; h.Running(); await h.Delay(TimeSpan.FromSeconds(2), default))
         {
             if (h.Clock() < end) continue;
             if (h.Flag.Length > 0) File.Delete(h.Flag);

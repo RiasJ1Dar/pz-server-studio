@@ -55,6 +55,8 @@ public sealed partial class Bridge
             ["bundled"] = LiveMap.BundledVersion,
             ["installed"] = LiveMap.Installed,
             ["version"] = installed,
+            // An older service (or one from before 0.5.2, which does not tell) is replaced when it is started from here.
+            ["outdated"] = LiveMap.Installed && LiveMap.BundledVersion is { } mine && LiveMapHost.Older(installed, mine),
             ["setUp"] = LiveMap.Installed && config is not null,
             ["owner"] = st?.Owner is { Length: > 0 } o ? o : config?.Owner,
             ["lan"] = config?.Lan ?? true,

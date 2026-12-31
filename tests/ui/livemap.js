@@ -118,6 +118,9 @@ T.run(async () => {
   T.button(T.$('liveMenu'), App.t('lmStop')).click();
   await T.wait('stopped', () => T.$('lmStart') && !L.state.running, () => page.textContent, 20);
   await T.shot('stopped');
+  T.check('a stopped one of our version is only started', L.state.outdated === false && T.$('lmStart').textContent.trim() === App.t('lmStart'), T.$('lmStart').textContent);
+  L.state.outdated = true; LiveMap.texts();
+  T.check('an older one is said to be updated first', page.innerText.includes(App.t('lmOutdated', L.state.bundled)) && T.$('lmStart').textContent.trim() === App.t('lmUpdateStart'), page.innerText);
   T.$('lmStart').click();
   await T.wait('and started again', () => L.state.running && L.ready, () => page.textContent + toast(), 30);
   await App.call('liveMapStop', { server: 'main' });

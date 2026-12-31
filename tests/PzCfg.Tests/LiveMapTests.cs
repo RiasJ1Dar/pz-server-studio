@@ -271,6 +271,15 @@ public class LiveMapTests : IDisposable
     }
 
     [Fact]
+    public async Task ASlowEndIsWaitedFor()
+    {
+        // Measured on a hard disk: 2 min 14 s from "quit" to the end of the process.
+        var c = new Clock { QuitTakes = 600 };
+        await ServerRestart.QuitInAsync(0, c.Host(), TestContext.Current.CancellationToken);
+        Assert.False(c.Host().Running());
+    }
+
+    [Fact]
     public async Task WhatGoesWrongWithARestartIsTold()
     {
         var ct = TestContext.Current.CancellationToken;
