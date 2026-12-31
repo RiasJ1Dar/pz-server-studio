@@ -1,8 +1,8 @@
 {
-  "version": "0.9.5",
+  "version": "0.9.6",
   "repo": "https://github.com/RiasJ1Dar/pz-world-editor",
-  "tag": "v0.9.5",
-  "commit": "eb0931fee1df4f3d28f056eae71f0094c962a602",
-  "size": 32450790,
-  "sha256": "9da75e0c06bdbbdf9634a3e10ca710d9f22daaf1187b733f45905dae53a01e88"
+  "tag": "v0.9.6",
+  "commit": "7ea84f5f507fbdf71553a24f41f54f824cb43cd3",
+  "size": 32457286,
+  "sha256": "1af3c3da13fc8d332f79719990b5971646c5b40b307c8c62a1776281cbcf06b1"
 }
