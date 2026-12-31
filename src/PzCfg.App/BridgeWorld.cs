@@ -301,7 +301,8 @@ public sealed partial class Bridge
         {
             ["ok"] = r.Ok,
             ["error"] = r.Error is null ? null : Texts.Error(new ValueError(r.Error)),
-            ["notes"] = new JsonArray(plan.Notes.Where(n => n.Level == "error").Select(n => (JsonNode)Texts.Error(new ValueError(n.Code, n.Args))).ToArray()),
+            ["notes"] = new JsonArray(plan.Notes.Where(n => n.Level == "error")
+                .Select(n => (JsonNode)$"{all.FirstOrDefault(m => m.Id == n.ModId)?.Name ?? n.ModId}: {Texts.Error(new ValueError(n.Code, n.Args))}").ToArray()),
             ["backup"] = r.BackupDir,
         };
     }
