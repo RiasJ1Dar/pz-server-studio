@@ -61,6 +61,7 @@ public sealed class ModTests : IDisposable
         var big = all.Single(m => m.Id == "Big");
         Assert.Equal(["Lib"], big.Require);
         Assert.Equal(["Other"], big.Incompatible);
+        Assert.Equal(["A", "B c"], Mod(Path.Combine(_dir, "steam"), "Twice", "id=Twice\nrequire=A,require=B c\n").Require);
         Assert.Equal(["Town, KY"], all.Single(m => m.Id == "TownMap").MapFolders);
         Assert.False(all.Single(m => m.Id == "Future").FitsGame(Game));
         Assert.True(all.Single(m => m.Id == "OldMod").OldLayout);

@@ -177,9 +177,9 @@ public static class ModLocator
             var v = line[(i + 1)..].Trim();
             if (k == "id" && id is null) id = v;
             else if (k == "name" && name is null) name = v;
-            // The game strips backslashes (old "\ModId" form) and splits on commas; the last line wins.
-            else if (k == "require") require = IdList(v);
-            else if (k == "incompatible") incompatible = IdList(v);
+            // The game strips backslashes (old "\ModId" form) and every "require=" ("require=A,require=B"), and splits on commas; the last line wins.
+            else if (k == "require") require = IdList(v.Replace("require=", ""));
+            else if (k == "incompatible") incompatible = IdList(v.Replace("incompatible=", ""));
             else if (k == "versionmin") vMin = v;
             else if (k == "versionmax") vMax = v;
         }
