@@ -59,7 +59,7 @@
 - **Гравці й ролі** (база сервера `db\<сервер>.db`): облікові записи з паролем (так само, як їх зберігає гра), ролі з правами (права згруповані, мають зрозумілі назви й опис при наведенні), типові ролі, бани за іменем, Steam ID та IP. Вбудовані ролі гра щоразу відновлює зі свого коду, тож «Змінити» для admin, moderator, gm, observer чи priority створює вашу версію ролі на тому ж рівні й переводить на неї гравців і типові ролі. Технічні banned і user можна лише копіювати. Змінювати можна, лише коли сервер зупинений, і перед кожною зміною робиться копія бази.
 - **Як друзям підключитися** (кнопка у «Гравцях»): програма перевіряє цей ПК і роутер, без сторонніх сервісів. Брандмауер Windows (чи є правило для UDP-портів сервера `DefaultPort` і `UDPPort`), переадресацію портів на роутері через UPnP і адресу роутера в інтернеті. Показує адресу для друзів, а якщо провайдер дає одну адресу на багатьох (CGNAT) чи перед роутером стоїть ще один, пояснює, що робити. Правило брандмауера (Windows попросить права адміністратора) і переадресацію на роутері можна додати кнопкою, програма питає перед кожною зміною.
 - **Стан сервера завжди перед очима**: у шапці видно, чи сервер працює і скільки на ньому гравців, поруч кнопка «Запустити» або «Зупинити». Запуск, керування й журнал зібрано на одній вкладці «Сервер»: на виду лише те, що потрібно зараз, а команда, журнал і налаштування запуску розгортаються.
-- **Керування запущеним сервером (RCON)**: хто зараз грає, повідомлення всім гравцям, вигнати гравця, зберегти світ, правильно зупинити сервер, а в розширеному режимі — будь-яка команда адміністратора. Працює для окремого сервера й для «Хоста». Кнопка «Увімкнути RCON» сама задає пароль у налаштуваннях сервера.
+- **Керування запущеним сервером (RCON)**: хто зараз грає, повідомлення всім гравцям, вигнати гравця, зберегти світ, правильно зупинити сервер, скільки він уже працює і скільки пам'яті займає, а в розширеному режимі — будь-яка команда адміністратора. Працює для окремого сервера й для «Хоста». Кнопка «Увімкнути RCON» сама задає пароль у налаштуваннях сервера.
 
 ### Програма
 
@@ -130,7 +130,8 @@ claude mcp add pz-server-studio -- "C:\шлях\до\PzServerConfig.exe" --mcp -
 - `set_spawn_regions` — список регіонів і їхній порядок;
 - `set_spawn_points` — точки власного регіону (створює регіон і файл, якщо їх немає);
 - `set_restart_schedule`, `get_players`, `edit_player`, `ban` — гравці й бани; `save_role`, `delete_role`, `set_default_role` — ролі (`replaces` — своя версія вбудованої ролі, `after` — рівень);
-- `enable_rcon`, `online_players`, `rcon` — запущений сервер через RCON: хто онлайн, повідомлення, кік, збереження, зупинка, будь-яка команда;
+- `apply_mods_to_world` — перенести моди редактора світу в уже створений світ: підвали й змінені місця карти (з `preview` — лише показати; перед змінами робить копію світу);
+- `enable_rcon`, `online_players`, `rcon` — запущений сервер через RCON: хто онлайн, час роботи й пам'ять, повідомлення, кік, збереження, зупинка, будь-яка команда;
 - `map_picture`, `place_view` — картинки світу сервера: карта згори (будинки за призначенням) та ізометрія, як у грі, з мітками й точками появи;
 - `list_backups`, `restore_backup` — резервні копії.
 
@@ -227,14 +228,14 @@ The same window has everything a **Project Zomboid (Build 42)** server needs: se
 - **Mods the server did not load**: when a mod is not installed, is not for this version of the game or needs a mod that is missing, the game quietly starts the server without it. The app shows this in the header and on the Server tab, and the list of mods says what is wrong.
 - **First steps**: on the first start the app helps to pick the folders and a server (or makes one), then shows short hints next to the tabs. To open it again: "···" → "First steps…".
 - **Tooltips**: point at a button, or move to it with Tab, and the app says what it does. A click on a badge explains it until you close the tip. The first visit to each page also shows one short piece of advice.
-- **Controlling a running server (RCON)**: who is online, a message to all players, kick a player, save the world, stop the server properly, and in the advanced mode any admin command. Works for a dedicated server and for Host. "Turn on RCON" sets the password in the server settings.
+- **Controlling a running server (RCON)**: who is online, a message to all players, kick a player, save the world, stop the server properly, how long it has run and how much memory it uses, and in the advanced mode any admin command. Works for a dedicated server and for Host. "Turn on RCON" sets the password in the server settings.
 
 ### The app
 
 - **App updates**: at start (once a day) the app asks GitHub for a new release and shows a "new version" bar. "Update" downloads the exe of the same kind (plain or with .NET inside), checks it against the release's `SHA256SUMS.txt`, puts it in place of this one and restarts. The old file stays next to it as `.old` and goes at the next start. Only the app's name and version are sent to GitHub. The check can be turned off, or run by hand, in the MCP dialog.
 - **A new version of the game**: when the game was updated and the app still knows the settings of the version before, it says so.
 - **Error report** (the "…" menu): versions, state and the last errors as one text, without passwords, tokens, IP addresses and your user name. The app does not send it anywhere, it only copies it.
-- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings, mods and spawn points with the same checks and backups (`list_mods`, `set_server_mods`, `update_workshop_mods`, `pack_friend_mods`, `set_restart_schedule`, `set_crash_restart`, `start_server`, `get_spawns`, `set_spawn_regions`, `set_spawn_points`, `get_players`, `edit_player`, `ban`, `save_role`, `delete_role`, `set_default_role`, `enable_rcon`, `online_players`, `rcon`, `map_picture`, `place_view`).
+- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings, mods and spawn points with the same checks and backups (`list_mods`, `set_server_mods`, `apply_mods_to_world`, `update_workshop_mods`, `pack_friend_mods`, `set_restart_schedule`, `set_crash_restart`, `start_server`, `get_spawns`, `set_spawn_regions`, `set_spawn_points`, `get_players`, `edit_player`, `ban`, `save_role`, `delete_role`, `set_default_role`, `enable_rcon`, `online_players`, `rcon`, `map_picture`, `place_view`).
 - Dark and light themes (or follow the system).
 
 Screenshots are in the Ukrainian section above (the map picture, map files and isometric sprites there are the game's own, © The Indie Stone; the app reads them from your install and does not ship them).
