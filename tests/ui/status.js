@@ -65,6 +65,13 @@ T.run(async () => {
   Object.assign(server, { upMinutes: 187, memory: { used: 1415, max: 3221 } });
   await ServerStatus.refresh(); await ConsoleView.polled(true);
 
+  Object.assign(server, { connected: false, hasPassword: false, memory: null, players: [] });
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+  T.check('without RCON only how long it runs', T.$('srvLoad')?.textContent === App.t('srvUp', App.t('durHM', 3, 7)), T.$('srvLoad')?.textContent);
+  await T.shot('running-no-rcon');
+  Object.assign(server, { connected: true, hasPassword: true, players: ['hoster', 'friend'] });
+  await ServerStatus.refresh(); await ConsoleView.polled(true);
+
   const kicks = [...main.querySelectorAll('button')].filter(b => b.textContent === App.t('rcKick'));
   T.check('the host cannot be kicked', kicks.length === 1, kicks.length);
   T.check('nothing is cut', !T.cut().length, T.cut().join(' | '));
