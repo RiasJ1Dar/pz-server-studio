@@ -275,7 +275,9 @@ public sealed partial class Bridge
                 var run = ServerProcess.Running(cfg.ProfileDir, cfg.Name);
                 var o = Launcher.Options(_settings);
                 var list = new List<string>();
-                if (run is not null && st.Rcon && RconApi.IsOn(RconApi.Current(cfg)))
+                // LiveMap reads the password from the .ini and loses the server when it was changed there; this app still has it.
+                var rcon = RconApi.Current(cfg);
+                if (run is not null && (st.Rcon || rcon != RconApi.Settings(cfg)) && RconApi.IsOn(rcon))
                 {
                     if (ServerWorld.Exists(cfg)) list.Add("backup");
                     if (run.Host is null) list.Add("stop");
