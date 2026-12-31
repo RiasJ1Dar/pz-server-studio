@@ -137,6 +137,20 @@ public static class RconApi
         return (port, cfg.Ini.Get("RCONPassword") ?? "");
     }
 
+    public static bool IsOn((int Port, string Password) s) => s.Password.Length > 0 && s.Port > 0;
+
+    /// <summary>
+    /// The port and password the running server answers to: it takes them when it starts, so after a change in the .ini it is
+    /// still the old ones until the next start. With no server running, those of the .ini.
+    /// </summary>
+    public static (int Port, string Password) Current(ServerConfig cfg) => Current(cfg, key => RunningEdits.InUse(cfg, key));
+
+    public static (int Port, string Password) Current(ServerConfig cfg, Func<string, string?> inUse)
+    {
+        var (port, pwd) = Settings(cfg);
+        return (inUse("RCONPort") is { } p ? int.TryParse(p, out var n) ? n : 27015 : port, inUse("RCONPassword") ?? pwd);
+    }
+
     /// <summary>Gives the server an RCON password (and the default port when it is 0); takes effect on the next start.</summary>
     public static SaveResult Enable(ServerConfig cfg, Schema schema)
     {
@@ -157,7 +171,10 @@ public static class RconApi
 
     public static Task<string> RunAsync(ServerConfig cfg, string command, CancellationToken ct = default)
     {
-        var (port, pwd) = Settings(cfg);
+        var now = Current(cfg);
+        // Turned on while the server ran: it does not listen yet.
+        if (!IsOn(now) && IsOn(Settings(cfg))) throw new RconException("rcon.notYet");
+        var (port, pwd) = now;
         return Rcon.RunAsync(Host, port, pwd, command, Timeout, ct);
     }
 

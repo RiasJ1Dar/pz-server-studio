@@ -904,7 +904,7 @@ public sealed partial class Bridge
     private async Task<JsonNode?> RconStateAsync(JsonObject p)
     {
         var cfg = OpenLocked(p["server"]!.GetValue<string>());
-        var (port, pwd) = RconApi.Settings(cfg);
+        var (port, pwd) = await Task.Run(() => RconApi.Current(cfg)) is var now && RconApi.IsOn(now) ? now : RconApi.Settings(cfg);
         var running = await Task.Run(() => ServerProcess.Find(cfg.ProfileDir, cfg.Name));
         var run = running.Count > 0 ? await Task.Run(() => ServerProcess.Running(cfg.ProfileDir, cfg.Name)) : null;
         var host = run is not null ? run.Host : running.Count > 0 ? await Task.Run(() => ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name)) : null;

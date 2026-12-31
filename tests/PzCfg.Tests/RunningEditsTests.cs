@@ -95,6 +95,34 @@ public sealed class RunningEditsTests : IDisposable
     }
 
     [Fact]
+    public void TheServerAnswersToTheRconPasswordItStartedWith()
+    {
+        static string With(string pwd, int port = 27015) => Ini + "RCONPort=" + port + "\r\nRCONPassword=" + pwd + "\r\n";
+        (int, string) Current(int pid = Server) { _cfg.Reload(); return RconApi.Current(_cfg, key => RunningEdits.InUse(_cfg, key, pid)); }
+        Files(With("a"), Lua);
+        Assert.Equal((27015, "a"), Current());
+        Save(Server, With("b", 27016));
+        Assert.Equal((27015, "a"), Current());
+        Assert.Equal((27016, "b"), Current(0));             // stopped: the next start takes the file's
+        Assert.Equal((27016, "b"), Current(Server + 1));    // started again: it has
+        // Read again by the server, changed once more and back: it still listens as it started.
+        RunningEdits.Reloaded(_cfg);
+        Save(Server, With("c", 27016));
+        Assert.Equal((27015, "a"), Current());
+        Save(Server, With("b", 27016));
+        Assert.Equal((27015, "a"), Current());
+        Save(Server, With("a"));
+        RunningEdits.Reloaded(_cfg);
+        Assert.Equal((27015, "a"), Current());
+        Assert.Empty(RunningEdits.Waiting(_cfg, Server));
+        // Turned on while the server runs: nobody listens yet.
+        Save(Server, With(""));
+        RunningEdits.Settle(_cfg, 0);
+        Save(Server + 1, With("d"));
+        Assert.Equal((27015, ""), Current(Server + 1));
+    }
+
+    [Fact]
     public void ReloadGivesTheServerWhatWasSaved()
     {
         Save(Server, Ini.Replace("PublicName=Old", "PublicName=New").Replace("WorkshopItems=", "WorkshopItems=123"), Lua.Replace("DayLength = 3", "DayLength = 5"));

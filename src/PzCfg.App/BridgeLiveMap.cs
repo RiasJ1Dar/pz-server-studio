@@ -270,7 +270,7 @@ public sealed partial class Bridge
                 var run = ServerProcess.Running(cfg.ProfileDir, cfg.Name);
                 var o = Launcher.Options(_settings);
                 var list = new List<string>();
-                if (run is not null && st.Rcon && RconApi.Settings(cfg) is { Password.Length: > 0, Port: > 0 })
+                if (run is not null && st.Rcon && RconApi.IsOn(RconApi.Current(cfg)))
                 {
                     if (ServerWorld.Exists(cfg)) list.Add("backup");
                     if (run.Host is null) list.Add("stop");

@@ -1036,6 +1036,7 @@
     "db.badAction": "Unknown action: {0}",
     "db.badReplace": "Only a built-in role other than the technical banned and user can be replaced; those can be copied",
     "rcon.off": "RCON is off: the server settings have no RCON password or the port is 0.",
+    "rcon.notYet": "RCON is on, but the server was started before that. It works after the server restarts.",
     "rcon.refused": "The server does not answer on RCON port {0}. It is still starting, stopped, or the RCON password changed after it started.",
     "rcon.timeout": "The server did not answer in 8 seconds (port {0}).",
     "rcon.auth": "The server refused the RCON password. If it was changed, restart the server.",

@@ -5,9 +5,13 @@ namespace PzCfg.Core;
 
 /// <summary>
 /// An option saved while the server ran. From is what the server has in its memory, To what was saved; both as they stand in the file.
-/// Loaded: the server has read the new value ("reloadoptions"), but uses it only after a restart.
+/// Loaded: the server has read the new value ("reloadoptions"), but uses it only after a restart. InUse, for such an option: what the
+/// server started with and works with until then.
 /// </summary>
-public sealed record RunningEdit(OptionKind Kind, string Key, string? From, string To, bool Loaded = false);
+public sealed record RunningEdit(OptionKind Kind, string Key, string? From, string To, bool Loaded = false, string? InUse = null)
+{
+    internal bool Waits => !string.Equals(InUse ?? From, To, StringComparison.Ordinal);
+}
 
 /// <summary>
 /// A running server keeps its options in memory, and writes the whole .ini from there as soon as anybody changes one option in the game
@@ -56,9 +60,13 @@ public static class RunningEdits
         foreach (var c in changed)
         {
             var i = store.Edits.FindIndex(e => e.Kind == c.Kind && e.Key == c.Key);
-            var from = i < 0 ? c.From : store.Edits[i].Loaded ? store.Edits[i].To : store.Edits[i].From;
+            var old = i < 0 ? null : store.Edits[i];
+            var from = old is null ? c.From : old.Loaded ? old.To : old.From;
+            var atStart = c.Kind == OptionKind.Server && AtStart.Contains(c.Key);
+            var edit = c with { From = from, InUse = atStart ? old?.InUse ?? old?.From ?? c.From ?? "" : null };
             if (i >= 0) store.Edits.RemoveAt(i);
-            if (!Same(from, c.To)) store.Edits.Add(c with { From = from });
+            if (!Same(from, c.To)) store.Edits.Add(edit);
+            else if (atStart && edit.Waits) store.Edits.Add(edit with { Loaded = true });  // back to what it has read, not to what it works with
         }
         Write(cfg, store);
     }
@@ -74,6 +82,14 @@ public static class RunningEdits
         }
         return store.Edits;
     }
+
+    /// <summary>What the running server works with instead of the value in the file, for an option it reads only at its start; null: the file is right.</summary>
+    public static string? InUse(ServerConfig cfg, string key) =>
+        Read(cfg)?.Edits.Any(e => e.Kind == OptionKind.Server && e.Key == key) == true ? InUse(cfg, key, Pid(cfg)) : null;
+
+    public static string? InUse(ServerConfig cfg, string key, int pid) =>
+        pid != 0 && Read(cfg) is { } store && store.Pid == pid && store.Edits.Find(e => e.Kind == OptionKind.Server && e.Key == key) is { } edit
+            ? edit.InUse ?? edit.From ?? "" : null;
 
     /// <summary>
     /// With the server stopped: writes again the edits the game threw out while it ran (a backup first), and forgets them all.
@@ -115,7 +131,7 @@ public static class RunningEdits
         if (Read(cfg) is not { } store) return;
         Write(cfg, store with
         {
-            Edits = store.Edits.Where(e => e.Kind != OptionKind.Server || AtStart.Contains(e.Key))
+            Edits = store.Edits.Where(e => e.Kind != OptionKind.Server || AtStart.Contains(e.Key) && e.Waits)
                 .Select(e => e.Kind == OptionKind.Server ? e with { Loaded = true } : e).ToList(),
         });
     }
@@ -148,7 +164,8 @@ public static class RunningEdits
     {
         if (store is null) return new Store(pid, []);
         return store.Pid == pid ? store
-            : new Store(pid, store.Edits.Where(e => !Same(now(e), e.To)).Select(e => e with { Loaded = false }).ToList());
+            : new Store(pid, store.Edits.Where(e => !Same(now(e), e.To))
+                .Select(e => e with { Loaded = false, InUse = e.InUse is null ? null : now(e) ?? "" }).ToList());
     }
 
     private static string? Get(IniDocument ini, LuaDocument? lua, RunningEdit e) =>
