@@ -30,12 +30,15 @@ T.run(async () => {
 
   // An old map just turned into a B42 mod: no project, not on the server yet
   Object.assign(state, { reset: null, mods: [mod('Plain'), mod('Old_B42', { project: false, installed: false, upToDate: false, inMods: false, maps: ['Old'] }), mod('Draft', { installed: false, upToDate: false, inMods: false })] });
-  window.__fake.worldInstall = p => { said.push('install ' + p.modId); state.mods[1] = mod('Old_B42', { project: false }); return { ok: true, backup: null }; };
   dispatchEvent(new CustomEvent('host:editorConverted'));
   const chips = () => [...page.querySelectorAll('.ws-mod')].map(c => c.title).join();
   await T.wait('a converted map is offered at once, a project not', () => chips() === 'Plain,Old_B42' && T.button(page, App.t('worldInstall')), chips);
   T.check('there is no project to open', page.querySelectorAll('.ws-mod')[1].querySelectorAll('button').length === 1, page.querySelectorAll('.ws-mod')[1].outerHTML);
   await T.shot('converted');
+  window.__fake.worldInstall = () => ({ ok: false, error: 'errors in the mods', notes: ['needs Tiles'] });
+  T.button(page, App.t('worldInstall')).click();
+  await T.wait('a refusal names the mod that is missing', () => T.$('toast').textContent === 'needs Tiles', () => T.$('toast').textContent);
+  window.__fake.worldInstall = p => { said.push('install ' + p.modId); state.mods[1] = mod('Old_B42', { project: false }); return { ok: true, backup: null }; };
   T.button(page, App.t('worldInstall')).click();
   await T.wait('and is put on the server', () => said.at(-1) === 'install Old_B42' && !T.button(page, App.t('worldInstall')), () => said.join());
 

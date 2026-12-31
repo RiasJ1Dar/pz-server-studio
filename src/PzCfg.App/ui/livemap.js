@@ -173,7 +173,7 @@ window.LiveMap = (() => {
     if (S.modsDirty || A.dirtyCount()) { toast(t('lmEnableDirty'), true); return; }
     const r = await busy('liveMapEnable', {});
     if (!r) return;
-    if (r.ok === false) { toast(r.error || (r.notes ?? []).join('; '), true); return; }
+    if (r.ok === false) { toast(r.notes?.length ? r.notes.join('; ') : r.error, true); return; }
     toast(t(r.running ? 'lmEnabledRunning' : 'lmEnabled', S.server));
     await A.reloadServer();
     window.ModsView?.reload();

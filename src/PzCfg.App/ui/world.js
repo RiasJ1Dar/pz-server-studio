@@ -30,7 +30,7 @@ window.WorldView = (() => {
   // A change of Mods=: say what happened, then show the server's new state everywhere.
   async function afterMods(r, okText) {
     if (!r) return;
-    if (!r.ok) { toast(r.error || (r.notes ?? []).join('; '), true); }
+    if (!r.ok) { toast(r.notes?.length ? r.notes.join('; ') : r.error, true); }
     else toast(okText + (r.backup ? ' ' + t('worldBackup', r.backup) : ''));
     await A.reloadServer();
     if (window.ModsView) window.ModsView.reload();
@@ -55,7 +55,7 @@ window.WorldView = (() => {
   async function installFrom(d) {
     if (!A.S.server) throw new Error(t('noServers'));
     const r = await call('worldInstallFrom', { server: A.S.server, modId: d.mod_id, dir: d.dir });
-    if (!r.ok) throw new Error(r.error || (r.notes ?? []).join('; '));
+    if (!r.ok) throw new Error(r.notes?.length ? r.notes.join('; ') : r.error);
     await A.reloadServer();
     if (window.ModsView) window.ModsView.reload();
     window.Friends.check();
