@@ -66,13 +66,13 @@ function icon(name) {
 }
 
 let toastTimer = 0;
-function toast(msg, err = false) {
+function toast(msg, err = false, ms = err ? 7000 : 4000) {
   const n = $('toast');
   n.textContent = msg;
   n.className = err ? 'err' : '';
   n.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { n.hidden = true; }, err ? 7000 : 4000);
+  toastTimer = setTimeout(() => { n.hidden = true; }, ms);
 }
 
 const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : n <= 0 ? '0 KB' : Math.max(1, Math.round(n / 1024)) + ' KB';
@@ -593,14 +593,30 @@ function renderNavDots() {
 
 const dirtyCount = () => S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
 
-// Under the page while there is something to save: when the changes will work.
+// Under the page while there is something to save: when the changes will work. After that, while a running server
+// does not use them yet: how many wait, and the button that makes it read them now.
 function paintSaveHint() {
   const h = $('saveHint');
-  h.hidden = !dirtyCount() || S.target === 'save';
-  if (h.hidden) return;
-  const running = !!window.ServerStatus?.state?.running;
+  const st = S.target === 'server' ? window.ServerStatus?.state : null;
+  const running = !!st?.running;
+  const waiting = running && !dirtyCount() ? st.waiting : null;
+  h.hidden = S.target === 'save' || !dirtyCount() && !waiting;
   h.classList.toggle('warn', running);
-  h.textContent = t(running ? 'hostHintRunning' : 'hostHint');
+  const now = waiting?.reload && st.connected;
+  // Drawn anew only when it changes: every poll comes here, and the button may have the focus.
+  const key = h.hidden ? '' : waiting ? `w${waiting.count}${!!now}${S.lang}` : `${running}${S.lang}`;
+  if (h.dataset.key === key) return;
+  h.dataset.key = key;
+  h.replaceChildren(el('span', { text: !waiting ? t(running ? 'hostHintRunning' : 'hostHint') : t('editsWaiting', waiting.count) }),
+    now ? el('button', { class: 'btn sm', type: 'button', id: 'reloadNow', text: t('editsReload'), 'data-tip': 'tipReload', onclick: reloadNow }) : '');
+}
+
+async function reloadNow(e) {
+  e.target.disabled = true;
+  const r = await guard(() => call('rconAction', { server: S.server, action: 'reload' }));
+  if (r) toast(r.error || t('editsReloaded'), !!r.error);
+  await window.ServerStatus.refresh();
+  if (e.target.isConnected) e.target.disabled = false;
 }
 
 // The presets belong to the settings; "Save" is there when there is something to save.

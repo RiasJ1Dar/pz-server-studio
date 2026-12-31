@@ -402,9 +402,23 @@ public sealed partial class Bridge
         return null;
     }
 
+    /// <summary>What the game threw out while a server ran and is back in its files: the page is told once.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, List<string>> _keptEdits = new(StringComparer.OrdinalIgnoreCase);
+
+    private void KeepEdits(ServerConfig cfg)
+    {
+        try
+        {
+            var back = RunningEdits.Settle(cfg).Select(e => (e.Kind == OptionKind.Server ? "server:" : "sandbox:") + e.Key).ToList();
+            if (back.Count > 0) _keptEdits.AddOrUpdate(cfg.Name, back, (_, old) => old.Union(back).ToList());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppLog.Error("keep edits", ex); }  // the next look tries again
+    }
+
     private JsonObject Load(string server)
     {
         var cfg = _ws.Open(server);
+        KeepEdits(cfg);
         if (_persist)
         {
             _settings.Server = server;
@@ -903,6 +917,10 @@ public sealed partial class Bridge
             ["modsNotFound"] = run is null ? new JsonArray() : ToNode(_modsNotFound.Read(ServerLog.PathOf(cfg.ProfileDir, run.Host is not null), run.Started)),
         };
         if (run is not null) res["upMinutes"] = (int)run.Up.TotalMinutes;
+        if (running.Count == 0) await Task.Run(() => KeepEdits(cfg));
+        else if (RunningEdits.Waiting(cfg, running[0]) is { Count: > 0 } waiting)
+            res["waiting"] = new JsonObject { ["count"] = waiting.Count, ["reload"] = RunningEdits.CanReload(waiting) };
+        if (_keptEdits.TryRemove(cfg.Name, out var kept)) res["kept"] = ToNode(kept);
         // quick: only whether the process lives. A server that is shutting down no longer answers its remote console.
         if (running.Count > 0 && pwd.Length > 0 && port > 0 && p["quick"]?.GetValue<bool>() != true)
         {
@@ -932,7 +950,7 @@ public sealed partial class Bridge
                 : RconApi.Command(action, p["user"]?.GetValue<string>(), p["text"]?.GetValue<string>());
             if (command.Length == 0) throw new RconException("rcon.empty");
             await Task.Run(() => RconApi.CheckAction(cfg, action, p["user"]?.GetValue<string>()));
-            var reply = Translations.Clean(await RconApi.RunAsync(cfg, command));
+            var reply = Translations.Clean(await RconApi.SendAsync(cfg, command));
             var refused = RconApi.ReplyError(action, reply);
             return new JsonObject { ["command"] = command, ["reply"] = reply, ["error"] = refused is null ? null : Texts.Error(new ValueError(refused, p["user"]?.GetValue<string>() ?? "")) };
         }

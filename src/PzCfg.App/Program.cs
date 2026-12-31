@@ -18,13 +18,15 @@ public sealed record CliOptions(bool Mcp, string? Profile, string? Server, strin
     public bool Restarter { get; init; }
     /// <summary>--crashed --code &lt;n&gt;: the start script asks whether to start the server again.</summary>
     public bool Crashed { get; init; }
+    /// <summary>--keep-edits: the start script puts back what was saved while the server ran and the game threw out (RunningEdits).</summary>
+    public bool KeepEdits { get; init; }
     public int? Code { get; init; }
     public string? At { get; init; }
     public string? Warn { get; init; }
 
     public static CliOptions Parse(string[] args)
     {
-        bool mcp = false, update = false, updateServer = false, nosteam = false, restarter = false, crashed = false;
+        bool mcp = false, update = false, updateServer = false, nosteam = false, restarter = false, crashed = false, keepEdits = false;
         int? code = null;
         string? profile = null, server = null, lang = null, install = null, steamcmd = null, at = null, warn = null;
         for (var i = 0; i < args.Length; i++)
@@ -44,13 +46,14 @@ public sealed record CliOptions(bool Mcp, string? Profile, string? Server, strin
                 case "--nosteam": nosteam = true; break;
                 case "--restarter": restarter = true; break;
                 case "--crashed": crashed = true; break;
+                case "--keep-edits": keepEdits = true; break;
                 case "--code": code = int.TryParse(Next(), out var n) ? n : null; break;
                 case "--at": at = Next(); break;
                 case "--warn": warn = Next(); break;
             }
         }
         return new CliOptions(mcp, profile, server, lang) { UpdateMods = update, UpdateServer = updateServer, Install = install, SteamCmd = steamcmd, NoSteam = nosteam,
-            Restarter = restarter, At = at, Warn = warn, Crashed = crashed, Code = code };
+            Restarter = restarter, At = at, Warn = warn, Crashed = crashed, Code = code, KeepEdits = keepEdits };
     }
 }
 
@@ -60,12 +63,13 @@ public static class Program
     public static int Main(string[] args)
     {
         var options = CliOptions.Parse(args);
-        AppLog.Who = (options.Mcp ? "mcp " : options.Restarter || options.Crashed || options.UpdateMods || options.UpdateServer ? "script " : "window ") + AppVersion;
+        AppLog.Who = (options.Mcp ? "mcp " : options.Restarter || options.Crashed || options.KeepEdits || options.UpdateMods || options.UpdateServer ? "script " : "window ") + AppVersion;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => AppLog.Write("fatal", e.ExceptionObject.ToString() ?? "");
         TaskScheduler.UnobservedTaskException += (_, e) => AppLog.Error("task", e.Exception);
         if (options.Mcp) return McpMode.RunAsync(options).GetAwaiter().GetResult();
         if (options.Restarter) return Launcher.RunRestarter(options);
         if (options.Crashed) return Launcher.RunCrashed(options);
+        if (options.KeepEdits) return Launcher.RunKeepEdits(options);
         if (options.UpdateMods || options.UpdateServer) return Launcher.RunCli(options);
 
         if (Bridge.SingleFile) AppUpdate.CleanOld(ExePath);  // what an update left behind

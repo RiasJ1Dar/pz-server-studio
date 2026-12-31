@@ -230,7 +230,7 @@ public static class DedicatedServer
             Directory.CreateDirectory(Path.Combine(tmp, Path.GetRelativePath(from, d)));
         foreach (var f in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
             File.Copy(f, Path.Combine(tmp, Path.GetRelativePath(from, f)));
-        Directory.Move(tmp, to);
+        Folders.Move(tmp, to);
     }
 
     /// <summary>A sensible heap: half the RAM, between 2 and 8 GB (StartServer64.bat asks for 16 GB, too much for many PCs).</summary>
@@ -278,6 +278,8 @@ public static class DedicatedServer
         if (o.AfterCrash)
             sb.Append("rem After a crash (an exit code other than 0) the server is started again, at most ").Append(CrashRestart.Max).Append(" times an hour.").Append(nl);
         if (o.Restart is not null || o.AfterCrash) sb.Append(":loop").Append(nl);
+        // What was saved while the server ran and the game threw out since comes back first: the Workshop list may be among it.
+        sb.Append(Quote(appExe)).Append(" --keep-edits --profile ").Append(Quote(profile)).Append(" --server ").Append(Quote(server)).Append(nl);
         // The server itself is updated only where steamcmd installed it: Steam keeps a Steam library's copy current.
         var updateServer = o.UpdateServer && !ServerInstall.Manifest(o.InstallDir, ServerAppId).SteamLibrary;
         if (o.UpdateMods || updateServer)

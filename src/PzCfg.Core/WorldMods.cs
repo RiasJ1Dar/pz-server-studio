@@ -397,7 +397,7 @@ public static class WorldMods
         catch
         {
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
-            if (backup is not null && !Directory.Exists(dst)) Directory.Move(backup, dst);
+            if (backup is not null && !Directory.Exists(dst)) Folders.Move(backup, dst);
             throw;
         }
         return new WorldModInstall(dst, backup);
@@ -406,7 +406,7 @@ public static class WorldMods
     /// <summary>A server or game that has loaded the mod keeps its folders open: they can be moved only after it stops.</summary>
     private static void MoveMod(string from, string to)
     {
-        try { Directory.Move(from, to); }
+        try { Folders.Move(from, to); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new InvalidOperationException("world.modInUse", ex); }
     }
 }

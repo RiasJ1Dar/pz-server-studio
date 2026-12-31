@@ -34,6 +34,21 @@ T.run(async () => {
   await ServerStatus.refresh(); await ConsoleView.polled(true);
   await T.wait('running with two players', () => chip().includes(App.t('srvPlayers', 2)), chip);
   await T.wait('outdated mods are marked', () => !T.$('srvMods').hidden && T.$('srvMods').textContent.includes('1'), () => T.$('srvMods').outerHTML);
+  // Saved while the server runs: how much waits for a restart, and the button to make the server read it now.
+  const hint = T.$('saveHint');
+  T.check('nothing waits, no line', hint.hidden);
+  server.waiting = { count: 3, reload: true }; await ServerStatus.refresh();
+  T.check('what waits is counted', !hint.hidden && hint.textContent.includes(App.t('editsWaiting', 3)), hint.outerHTML);
+  await T.shot('edits-waiting');
+  const now = T.$('reloadNow'); now.focus(); await ServerStatus.refresh();
+  T.check('a poll leaves the button alone', document.activeElement === now && now.isConnected);
+  server.waiting = { count: 1, reload: false }; now.click();
+  await T.wait('the server was told to read', () => sent.some(p => p.action === 'reload') && !T.$('reloadNow') && hint.textContent.includes(App.t('editsWaiting', 1)), () => hint.outerHTML);
+  server.connected = false; server.waiting = { count: 2, reload: true }; await ServerStatus.refresh();
+  T.check('no button without an answering server', !hint.hidden && !T.$('reloadNow'));
+  server.connected = true; delete server.waiting; server.kept = ['server:PublicName']; await ServerStatus.refresh(); delete server.kept;
+  await T.wait('what the game threw out is named', () => T.$('toast').textContent.includes(App.S.byId.get('server:PublicName').name), () => T.$('toast').textContent);
+  T.check('and the line is gone', hint.hidden);
   T.check('and explained', main.textContent.includes('Lift') && main.textContent.includes(App.t('modNewsRestartServer')), main.textContent);
   T.check('no field for a reason in the list', !main.querySelector('table.list input') && !T.$('kickReason'));
   T.check('warnings are a line each', [...main.querySelectorAll('.banner.fold')].length === 2 && !main.querySelector('.banner.fold[open]'));

@@ -137,7 +137,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .menu button:hover { background: var(--surface-3); }
 .menu button svg { color: var(--muted); }
 .narrow-only { display: none !important; }
-.save-hint { flex: none; padding: 8px var(--s4); border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; }
+.save-hint { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 8px var(--s4); border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 13px; }
+.save-hint[hidden] { display: none; }
 .save-hint.warn { background: var(--warn-bg); color: var(--warn); }
 .target-seg { flex-shrink: 0; }
 .preset-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }

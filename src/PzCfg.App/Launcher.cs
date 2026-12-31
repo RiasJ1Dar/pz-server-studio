@@ -146,6 +146,28 @@ public static class Launcher
         }
     }
 
+    /// <summary>PzServerConfig.exe --keep-edits --profile &lt;dir&gt; --server &lt;name&gt;: the first thing the start script does (<see cref="RunningEdits"/>).</summary>
+    public static int RunKeepEdits(CliOptions o)
+    {
+        AttachConsole(-1);
+        var output = Console.Out;
+        try
+        {
+            if (o.Profile is null || o.Server is null) throw new InvalidOperationException("--profile and --server are needed");
+            var back = RunningEdits.Settle(ServerConfig.Open(o.Profile, o.Server));
+            if (back.Count > 0)
+                output.WriteLine("[PZ Server Studio] Settings saved while the server ran, which the game had overwritten, are back: " + string.Join(", ", back.Select(e => e.Key)));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("keep-edits", ex);
+            output.WriteLine("[PZ Server Studio] " + ex.Message);
+            return 1;
+        }
+        finally { output.Flush(); }
+    }
+
     /// <summary>
     /// PzServerConfig.exe --update-mods --profile &lt;dir&gt; --server &lt;name&gt; [--install &lt;dir&gt;] [--steamcmd &lt;exe&gt;] [--nosteam]:
     /// what the start script runs first. Prints to the console of the script; exit code 1 when an item failed.

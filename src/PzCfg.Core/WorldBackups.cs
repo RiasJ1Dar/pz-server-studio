@@ -167,7 +167,7 @@ public static class WorldBackups
         if (!Directory.Exists(src)) throw new InvalidOperationException("world.none");
         var dst = Unique(AsideDir(profile, name, reason));
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-        Directory.Move(src, dst);
+        Folders.Move(src, dst);
         return dst;
     }
 
@@ -191,7 +191,7 @@ public static class WorldBackups
         catch { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); throw; }
         var aside = Directory.Exists(world) && Directory.EnumerateFileSystemEntries(world).Any() ? Reset(profile, name, "restore") : null;
         if (Directory.Exists(world)) Directory.Delete(world, false);   // left only when it was empty
-        Directory.Move(tmp, world);
+        Folders.Move(tmp, world);
         return aside;
     }
 
@@ -221,12 +221,13 @@ public static class WorldBackups
     private static void CopyLiveDir(string src, string dst)
     {
         Directory.CreateDirectory(dst);
-        var dbs = new List<string>();
+        var (dbs, files) = (new List<string>(), new List<string>());
         foreach (var f in Directory.EnumerateFiles(src, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = 0 }))
         {
             if (IsDbSide(f)) continue;  // goes along with its database
-            if (f.EndsWith(".db", StringComparison.OrdinalIgnoreCase)) dbs.Add(f); else CopyShared(f, Path.Combine(dst, Path.GetRelativePath(src, f)));
+            if (f.EndsWith(".db", StringComparison.OrdinalIgnoreCase)) dbs.Add(f); else files.Add(f);
         }
+        Several(files, f => CopyShared(f, Path.Combine(dst, Path.GetRelativePath(src, f))));
         foreach (var f in dbs)
         {
             var to = Path.Combine(dst, Path.GetRelativePath(src, f));
@@ -261,11 +262,18 @@ public static class WorldBackups
         Directory.CreateDirectory(dst);
         foreach (var d in Directory.EnumerateDirectories(src, "*", SearchOption.AllDirectories))
             Directory.CreateDirectory(Path.Combine(dst, Path.GetRelativePath(src, d)));
-        foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+        Several(Directory.GetFiles(src, "*", SearchOption.AllDirectories), f =>
         {
             var t = Path.Combine(dst, Path.GetRelativePath(src, f));
             File.Copy(f, t);
             File.SetLastWriteTime(t, File.GetLastWriteTime(f));
-        }
+        });
+    }
+
+    // Several at a time: a world has thousands of small files, and an antivirus looks at each one.
+    private static void Several(IEnumerable<string> files, Action<string> copy)
+    {
+        try { Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 8 }, copy); }
+        catch (AggregateException ex) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]); }
     }
 }

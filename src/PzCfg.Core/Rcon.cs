@@ -171,12 +171,28 @@ public static class RconApi
         catch (RconException) { return null; }
     }
 
-    /// <summary>The command for an action: message, kick, save or quit.</summary>
+    /// <summary>
+    /// Runs an admin's command. "reloadoptions" is more than a command here: the server gets everything saved while it ran, and what it
+    /// has read cannot be thrown out by the game any more (<see cref="RunningEdits"/>).
+    /// </summary>
+    public static async Task<string> SendAsync(ServerConfig cfg, string command, CancellationToken ct = default)
+    {
+        if (!command.Equals(ReloadCommand, StringComparison.OrdinalIgnoreCase)) return await RunAsync(cfg, command, ct);
+        await Task.Run(() => RunningEdits.BeforeReload(cfg), ct);
+        var reply = await RunAsync(cfg, command, ct);
+        if (reply.Contains("reloaded", StringComparison.OrdinalIgnoreCase)) RunningEdits.Reloaded(cfg);
+        return reply;
+    }
+
+    private const string ReloadCommand = "reloadoptions";
+
+    /// <summary>The command for an action: message, kick, save, reload (the server options, without a restart) or quit.</summary>
     public static string Command(string action, string? user = null, string? text = null) => action switch
     {
         "message" => "servermsg " + Rcon.Quote(Required(text)),
         "kick" => "kickuser " + Rcon.Quote(Required(user)) + (string.IsNullOrWhiteSpace(text) ? "" : " -r " + Rcon.Quote(text)),
         "save" => "save",
+        "reload" => ReloadCommand,
         "quit" => "quit",
         _ => throw new RconException("rcon.unknownAction", action),
     };

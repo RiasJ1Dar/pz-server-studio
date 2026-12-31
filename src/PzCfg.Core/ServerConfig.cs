@@ -176,7 +176,9 @@ public sealed class ServerConfig
         var backup = Backups.Create(this, "save");
         if (iniChanged) WriteAtomic(IniPath, ini.ToBytes());
         if (luaChanged && lua is not null) WriteAtomic(SandboxPath, lua.ToBytes());
+        var (iniBefore, luaBefore) = (Ini, Sandbox);
         Reload();
+        RunningEdits.Note(this, iniBefore, luaBefore);
         return new SaveResult(true, [], backup, (iniChanged ? 1 : 0) + (luaChanged ? 1 : 0));
     }
 
@@ -295,7 +297,9 @@ public static class Backups
         var before = Create(cfg, "before-restore", files.Select(f => f.To));
         foreach (var (from, to) in files)
             ServerConfig.WriteAtomic(to, File.ReadAllBytes(from));
+        var (ini, lua) = (cfg.Ini, cfg.Sandbox);
         cfg.Reload();
+        RunningEdits.Note(cfg, ini, lua);
         return before;
     }
 

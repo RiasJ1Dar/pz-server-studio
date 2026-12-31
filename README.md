@@ -16,6 +16,7 @@
 - Інтерфейс **українською та англійською**. Назви й описи опцій програма бере з вашої гри та ввімкнених модів, а де їх немає — з власного перекладу.
 - **Значення перевіряються так само, як їх перевіряє гра**: тип, межі, кількість варіантів, довжина. Гра без попередження замінює недійсне значення типовим, а програма показує таке значення ще до збереження.
 - **Перед кожним збереженням робиться резервна копія**: `<профіль>\pzcfg-backups\<сервер>\…`. Копію можна відновити з програми.
+- **Зберігати можна й тоді, коли сервер працює.** Коли адмін міняє в грі будь-який параметр, гра переписує весь `.ini` зі своєї пам'яті, і збережене тим часом зникло б. Програма пам'ятає такі зміни й повертає їх, щойно сервер зупиниться. З RCON є кнопка «Застосувати зараз»: сервер перечитає налаштування одразу (моди, карти, порти й налаштування світу — все одно після перезапуску).
 - **Змінюється лише текст значення.** Коментарі, порядок рядків і невідомі ключі лишаються як були.
 - Пошук за назвою, ключем або описом; фільтр «лише змінені»; скидання до типового значення.
 - **Налаштування модів**: параметри, які моди додають через `media\sandbox-options.txt`, з'являються окремими сторінками в розділі «Налаштування модів» (з назвами й описами з перекладу мода) і перевіряються так само, як параметри гри. Програма читає файл мода так само, як гра, тож показує саме ті параметри, які буде на сервері.
@@ -185,6 +186,7 @@ The same window has everything a **Project Zomboid (Build 42)** server needs: se
 - **Ukrainian and English** interface. Option names and descriptions come from your game install and enabled mods; where those have none, the app uses its own texts.
 - **Values are checked the way the game checks them**: type, range, number of choices, length. The game silently swaps an invalid value for the default; the app shows such a value before you save.
 - **A backup is made before every save** in `<profile>\pzcfg-backups\<server>\…`, and the app can restore it.
+- **Saving while the server runs is safe.** The game rewrites the whole `.ini` from its memory when an admin changes any option, so whatever was saved meanwhile would vanish. The app remembers such changes and puts them back once the server has stopped. With RCON, "Apply now" makes the server read them at once (mods, maps, ports and world settings still need a restart).
 - **Only the value text changes.** Comments, line order and unknown keys stay as they were.
 - Search by name, key or description; a "changed only" filter; reset to default.
 - **Mod settings**: options that mods add in `media\sandbox-options.txt` show up as their own pages under "Mod settings" (with names and descriptions from the mod's translation) and are checked like the game's options. The app reads a mod's file the way the game does, so it shows exactly the options the server will have.

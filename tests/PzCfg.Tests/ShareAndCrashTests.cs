@@ -32,6 +32,18 @@ public sealed class ShareAndCrashTests : IDisposable
     }
 
     [Fact]
+    public async Task AFolderHeldForAMomentIsStillRenamed()
+    {
+        var file = Write(@"fresh\a.txt", "x");
+        var hold = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var free = Task.Run(async () => { await Task.Delay(400); hold.Dispose(); }, TestContext.Current.CancellationToken);
+        Folders.Move(Path.Combine(_dir, "fresh"), Path.Combine(_dir, "done"));
+        await free;
+        Assert.True(File.Exists(Path.Combine(_dir, "done", "a.txt")));
+        Assert.Throws<DirectoryNotFoundException>(() => Folders.Move(Path.Combine(_dir, "none"), Path.Combine(_dir, "x")));
+    }
+
+    [Fact]
     public void OnlyModsThatAreNotInTheWorkshopGoToFriends()
     {
         var mods = FriendMods.Of(Mods(), @"\Shop;\Town;Missing;Old;Other");

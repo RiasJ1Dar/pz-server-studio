@@ -521,7 +521,10 @@ public sealed class PzTools(McpContext ctx)
                 alsoSet = r.Ok && linked.Count > 0 ? linked.Select(c => new { key = c.Key, value = c.Value }) : null,
                 backup = r.BackupDir,
                 errors = r.Errors.Select(e => new { key = e.Key, kind = e.Kind.ToString().ToLowerInvariant(), error = texts.Error(e.Error) }),
-                note = !r.Ok ? "Nothing was written." : cfg.Save is not null ? "Takes effect the next time the save is loaded." : "Takes effect on the next server start.",
+                note = !r.Ok ? "Nothing was written." : cfg.Save is not null ? "Takes effect the next time the save is loaded."
+                    : r.Written > 0 && ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0
+                        ? "The server is running: takes effect on its next start. Server options (not the sandbox) can work sooner with rcon action=reload."
+                        : "Takes effect on the next server start.",
             });
         }
     }
@@ -1150,9 +1153,9 @@ public sealed class PzTools(McpContext ctx)
         });
 
     [McpServerTool(Name = "rcon", Destructive = true)]
-    [Description("Acts on the running server through RCON: message (text to everyone), kick (user, optional text = reason), save (the world), quit (save and stop the server), or raw (command = any admin command without the slash, e.g. help, setaccesslevel \"name\" moderator). Returns the server's reply.")]
+    [Description("Acts on the running server through RCON: message (text to everyone), kick (user, optional text = reason), save (the world), reload (the server reads its .ini again: most server options saved while it runs take effect at once; Mods, Map, WorkshopItems, ports and sandbox options still wait for a restart), quit (save and stop the server), or raw (command = any admin command without the slash, e.g. help, setaccesslevel \"name\" moderator). Returns the server's reply.")]
     public Task<string> RconCommand(
-        [Description("message, kick, save, quit or raw")] string action,
+        [Description("message, kick, save, reload, quit or raw")] string action,
         [Description("Text of the message, or the kick reason")] string? text = null,
         [Description("Player for kick")] string? user = null,
         [Description("Command for raw")] string? command = null,
@@ -1163,7 +1166,7 @@ public sealed class PzTools(McpContext ctx)
             var cmd = action == "raw" ? (command ?? "").Trim().TrimStart('/') : RconApi.Command(action, user, text);
             if (cmd.Length == 0) throw new RconException("rcon.empty");
             RconApi.CheckAction(cfg, action, user);
-            var reply = Translations.Clean(await RconApi.RunAsync(cfg, cmd));
+            var reply = Translations.Clean(await RconApi.SendAsync(cfg, cmd));
             var refused = RconApi.ReplyError(action, reply);
             return new { ok = refused is null, command = cmd, reply, error = refused is null ? null : AppTexts.Load(Lang(lang)).Error(new ValueError(refused, user ?? "")) };
         });

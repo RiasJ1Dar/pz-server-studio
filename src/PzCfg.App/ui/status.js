@@ -70,6 +70,11 @@ window.ServerStatus = (() => {
     try { s = await call('rcon', { server, quick: phase() === 'stopping' }); } catch { /* the page's own calls report errors */ }
     if (server !== A.S.server || !active()) return null;
     if (s) take(s);
+    if (s?.kept?.length) {
+      const names = s.kept.map(id => A.S.byId.get(id)?.name || id.split(':')[1]);
+      toast(t('editsKept', names.slice(0, 5).join(', ') + (names.length > 5 ? '…' : '')), false, 15000);
+      A.reloadServer();
+    }
     paint();
     return s;
   }

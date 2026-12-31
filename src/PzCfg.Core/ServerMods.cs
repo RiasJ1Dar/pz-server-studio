@@ -256,6 +256,6 @@ public static class ServerMods
         foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
             File.Copy(file, Path.Combine(tmp, Path.GetRelativePath(from, file)));
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-        Directory.Move(tmp, to);
+        Folders.Move(tmp, to);
     }
 }
