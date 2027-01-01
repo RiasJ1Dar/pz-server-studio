@@ -27,11 +27,11 @@ public sealed class MapPictureTests : IDisposable
     private static readonly string[] Tiles = ["blends_natural_01_16", "floors_interior_tilesandwood_01_51", "blends_natural_02_0", "walls_exterior_house_01_0"];
 
     /// <summary>A version-1 header: 4 tiles, levels 0..1, a two-room house (kitchen, bedroom upstairs) and a shed.</summary>
-    private static byte[] Header() => new Bin().Raw("LOTH"u8.ToArray()).I(1, Tiles.Length)
+    private static byte[] Header(int kitchenX = 10) => new Bin().Raw("LOTH"u8.ToArray()).I(1, Tiles.Length)
         .Line(Tiles[0]).Line(Tiles[1]).Line(Tiles[2]).Line(Tiles[3] + "\r")
         .I(8, 8, 0, 1)
         .I(3)
-        .Line("kitchen").I(0, 1, 10, 10, 4, 3, 1, 7, 10, 11)   // level 0, one rect, one object (type 7 at 10,11)
+        .Line("kitchen").I(0, 1, kitchenX, 10, 4, 3, 1, 7, 10, 11)   // level 0, one rect, one object (type 7 at 10,11)
         .Line("bedroom").I(1, 1, 10, 10, 4, 3, 0)
         .Line("shed").I(0, 1, 30, 30, 2, 2, 0)
         .I(2, 2, 0, 1, 1, 2)                                  // building 0 = rooms 0, 1; building 1 = room 2
@@ -120,6 +120,23 @@ public sealed class MapPictureTests : IDisposable
 
         var area = LotMap.Area(lots, 3 * 256 - 2, 4 * 256, 4, 1, LotMap.Plain);
         Assert.Equal([0x181A1Eu, 0x181A1Eu, 0x587A3Eu, 0x463C34u], area);
+    }
+
+    [Fact]
+    public void ABuildingOverTheEdgeOfACellIsWhole()
+    {
+        var d = MapDir();
+        File.WriteAllBytes(Path.Combine(d, "2_4.lotheader"), Header(kitchenX: 254)); // squares 254..257 of cell 2: two of them stand in cell 3
+        File.WriteAllBytes(Path.Combine(d, "world_2_4.lotpack"), Pack());
+        var lots = new MapLots(null, [new ModInfo("m", "M", _dir, [_dir], null)], "Test Map");
+        uint[] left = LotMap.Cell(lots, 2, 4, LotMap.Plain)!, right = LotMap.Cell(lots, 3, 4, LotMap.Plain)!;
+        Assert.Equal((0xCDA06Eu, 0xCDA06Eu), (left[255 + 11 * 256], right[0 + 11 * 256])); // no line where the cells meet
+        Assert.NotEqual(0xCDA06Eu, right[1 + 11 * 256]);                                  // the edge of the building
+        Assert.Equal(0x181A1Eu, right[2 + 11 * 256]);
+
+        var cell = lots.Cell(3, 4, 0, 1)!;
+        Assert.Equal((true, true, false), (cell.InRoom(1, 12, 0), cell.InRoom(11, 11, 1), cell.InRoom(2, 12, 0)));
+        Assert.True(lots.Cell(2, 4, 0, 0)!.InRoom(255, 10, 0));
     }
 
     [Fact]

@@ -93,6 +93,23 @@ public sealed class LotCell
     public bool InRoom(int x, int y, int z) =>
         z >= ZMin && z <= ZMax && (uint)x < LotHeader.CellSize && (uint)y < LotHeader.CellSize && _inRoom[z - ZMin][x + y * LotHeader.CellSize];
 
+    /// <summary>
+    /// Marks the squares of a header's rooms, as the game does (IsoMetaGrid.getRoomAt). dx, dy: where that header's cell begins, seen from this
+    /// one: a building over the edge has all its rooms in the header of the cell where it begins.
+    /// </summary>
+    internal void Cover(LotHeader header, int dx, int dy)
+    {
+        const int n = LotHeader.CellSize;
+        foreach (var room in header.Rooms)
+        {
+            if (room.Level < ZMin || room.Level > ZMax || room.Name == "emptyoutside") continue;
+            foreach (var q in room.Rects)
+                for (var y = Math.Max(0, q.Y + dy); y < Math.Min(n, q.Y + dy + q.H); y++)
+                    for (var x = Math.Max(0, q.X + dx); x < Math.Min(n, q.X + dx + q.W); x++)
+                        _inRoom[room.Level - ZMin][x + y * n] = true;
+        }
+    }
+
     /// <summary>Reads the levels zMin..zMax (clipped to the header's) of every chunk.</summary>
     public static LotCell Read(string path, LotHeader header, int zMin, int zMax) => Parse(File.ReadAllBytes(path), header, zMin, zMax);
 
@@ -123,13 +140,12 @@ public sealed class LotCell
                                 if (skip > 0) { skip--; continue; }
                             }
                             if (count <= 1) continue;
-                            var room = r.Int();
+                            r.Int(); // a room number the game does not use: see Cover
                             var tiles = new int[count - 1];
                             for (var t = 0; t < tiles.Length; t++) tiles[t] = r.Int();
                             if (z < cell.ZMin) continue;
                             var at = cx * k + x + (cy * k + y) * LotHeader.CellSize;
                             cell._levels[z - cell.ZMin][at] = tiles;
-                            cell._inRoom[z - cell.ZMin][at] = room >= 0;
                         }
             }
         return cell;
@@ -246,13 +262,25 @@ public sealed class MapLots
         return header;
     }
 
+    /// <summary>The headers whose buildings may stand in a cell: its own, and those to the west and north, where a building over the edge begins.</summary>
+    public IEnumerable<(LotHeader Header, int Cx, int Cy)> HeadersOver(int cx, int cy)
+    {
+        foreach (var (x, y) in new[] { (cx, cy), (cx - 1, cy), (cx, cy - 1), (cx - 1, cy - 1) })
+            if (Header(x, y) is { } h) yield return (h, x, y);
+    }
+
     /// <summary>Squares of levels zMin..zMax of a cell, or null if the map has no such cell.</summary>
     public LotCell? Cell(int cx, int cy, int zMin, int zMax)
     {
         var header = Header(cx, cy);
         var dir = header is null ? null : FolderOf(cx, cy);
         if (header is null || dir is null) return null;
-        try { return LotCell.Read(Path.Combine(dir, $"world_{cx}_{cy}.lotpack"), header, zMin, zMax); }
+        try
+        {
+            var cell = LotCell.Read(Path.Combine(dir, $"world_{cx}_{cy}.lotpack"), header, zMin, zMax);
+            foreach (var (h, hx, hy) in HeadersOver(cx, cy)) cell.Cover(h, (hx - cx) * LotHeader.CellSize, (hy - cy) * LotHeader.CellSize);
+            return cell;
+        }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
 }

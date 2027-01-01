@@ -121,23 +121,24 @@ public static class LotMap
                 }
                 px[x + y * n] = c;
             }
-        var mask = new bool[n * n];
-        foreach (var b in Buildings(cell.Header, cx, cy))
+        const int m = n + 2; // one square more on every side: a building that goes on in the next cell has no edge here
+        var mask = new bool[m * m];
+        bool In(int x, int y) => mask[x + 1 + (y + 1) * m];
+        foreach (var b in lots.HeadersOver(cx, cy).SelectMany(h => Buildings(h.Header, h.Cx, h.Cy)))
         {
             var col = style == ByType ? Types.First(t => t.Id == b.Type).Rgb : Building;
             foreach (var (bx, by, bw, bh) in b.Rects)
-                for (var y = Math.Max(0, by - cy * n); y < Math.Min(n, by - cy * n + bh); y++)
-                    for (var x = Math.Max(0, bx - cx * n); x < Math.Min(n, bx - cx * n + bw); x++)
+                for (var y = Math.Max(-1, by - cy * n); y < Math.Min(n + 1, by - cy * n + bh); y++)
+                    for (var x = Math.Max(-1, bx - cx * n); x < Math.Min(n + 1, bx - cx * n + bw); x++)
                     {
-                        px[x + y * n] = col;
-                        mask[x + y * n] = true;
+                        mask[x + 1 + (y + 1) * m] = true;
+                        if (x >= 0 && y >= 0 && x < n && y < n) px[x + y * n] = col;
                     }
         }
         var edge = new List<int>();
         for (var y = 0; y < n; y++)
             for (var x = 0; x < n; x++)
-                if (mask[x + y * n] && (x == 0 || y == 0 || x == n - 1 || y == n - 1
-                    || !mask[x - 1 + y * n] || !mask[x + 1 + y * n] || !mask[x + (y - 1) * n] || !mask[x + (y + 1) * n]))
+                if (In(x, y) && !(In(x - 1, y) && In(x + 1, y) && In(x, y - 1) && In(x, y + 1)))
                     edge.Add(x + y * n);
         foreach (var i in edge) px[i] = Shade(px[i], 0.55);
         return px;
