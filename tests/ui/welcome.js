@@ -13,10 +13,10 @@ T.run(async () => {
   await T.wait('another work folder is taken', () => dlg().textContent.includes('D:\\MyMaps'), () => dlg().textContent);
   T.check('without a question', !T.asked.length, T.asked.join());
 
-  T.button(dlg(), 'English').click();
-  await T.wait('the language changes in place', () => dlg().textContent.includes('Work folder') && T.$('lang').value === 'en', () => dlg().textContent);
-  T.button(dlg(), 'Українська').click();
   // Writing the settings has taken Windows over 20 seconds while many windows were starting.
+  T.button(dlg(), 'English').click();
+  await T.wait('the language changes in place', () => dlg().textContent.includes('Work folder') && T.$('lang').value === 'en', () => dlg().textContent, 60);
+  T.button(dlg(), 'Українська').click();
   await T.wait('and back', () => dlg().textContent.includes('Робоча тека'), () => dlg().textContent, 60);
 
   App.setLang('en'); App.setLang('uk'); App.setLang('en'); await App.setLang('uk');
