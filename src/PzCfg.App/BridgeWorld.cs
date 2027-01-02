@@ -225,6 +225,9 @@ public sealed partial class Bridge
                 // the server loads it by itself, but nobody tells the players to download it.
                 ["needs"] = new JsonArray((mods.Contains(m.Id) ? ServerMods.Needs(all, m.Id, mods) : [])
                     .Select(n => (JsonNode)new JsonObject { ["name"] = n.Name, ["installed"] = n.Installed }).ToArray()),
+                // Maps of a mod that is on, missing from Map=. Towns saved by an editor older than 0.10.0 then keep the world from loading.
+                ["mapOff"] = new JsonArray((mods.Contains(m.Id) ? ServerMods.MapsNotRead(cfg.Ini.Get("Map"), (d ?? m).Maps) : [])
+                    .Select(x => (JsonNode)x).ToArray()),
                 ["newWorld"] = new JsonArray((newWorld.GetValueOrDefault(m.Id) ?? []).Select(x => (JsonNode)x).ToArray()),
                 ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside, ["guess"] = x.Guess }).ToArray()),
                 ["spawnMissing"] = missing,

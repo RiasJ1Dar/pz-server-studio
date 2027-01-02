@@ -128,6 +128,7 @@ window.WorldView = (() => {
       acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'tipInstall', disabled: W.busy, onclick: () => install(m) }, icon('download'),
         el('span', { text: m.installed ? t('worldUpdate') : t('worldInstall') })));
     else if (m.installed && m.needs?.length && m.needs.every(n => n.installed)) acts.append(needsButton(m));
+    else if (m.installed && m.mapOff?.length) acts.append(mapButton(m));
     else if (m.installed && !m.inMods)
       acts.append(el('button', { class: 'btn primary sm', type: 'button', 'data-tip': 'worldInstalledOff', disabled: W.busy, onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldEnable') })));
     if (m.project) acts.append(el('button', { class: 'btn ghost sm', type: 'button', 'data-tip': 'tipEditMod', disabled: W.busy, onclick: () => openEditor(m.id) }, icon('map'), el('span', { text: t('worldEdit') })));
@@ -137,6 +138,7 @@ window.WorldView = (() => {
       m.stale ? el('p', { class: 'hint warn-text', text: t('worldStale') }) : null,
       m.lift && m.inMods && !s.liftMod.inMods ? el('p', { class: 'hint warn-text', text: t('worldLiftMissing') }) : null,
       m.needs?.length ? el('p', { class: 'hint warn-text', text: needsText(m) }) : null,
+      m.mapOff?.length ? el('p', { class: 'hint warn-text', text: mapOffText(m) }) : null,
       acts.childElementCount ? acts : null);
   }
 
@@ -150,6 +152,10 @@ window.WorldView = (() => {
   // The mod is on, but a mod it requires is not in the server's list (see "needs" in BridgeWorld).
   const needsText = m => t(m.needs.every(n => n.installed) ? 'worldNeedsOff' : 'worldNeedsMissing', m.name, m.needs.filter(n => !n.installed).concat(m.needs.filter(n => n.installed)).map(n => n.name).join(', '));
   const needsButton = m => el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: needsText(m), onclick: () => enable(m) }, icon('puzzle'), el('span', { text: t('worldNeedsOn') }));
+
+  // The mod is on, but its map is not in Map= (somebody edited the line by hand): turning the mod on again writes it there.
+  const mapOffText = m => t('worldMapOff', m.name, m.mapOff.join('; '));
+  const mapButton = m => el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: mapOffText(m), onclick: () => enable(m) }, icon('map'), el('span', { text: t('worldMapOn') }));
 
   async function enable(m) {
     const r = await busy(() => call('worldEnable', { server: A.S.server, modId: m.id }));
@@ -215,7 +221,9 @@ window.WorldView = (() => {
       const chip = el('span', { class: 'ws-mod', title: m.id });
       chip.append(el('span', { text: m.name }));
       if (m.needs?.length) chip.append(' ', el('span', { class: 'warn-text', 'data-needs': '', title: needsText(m), text: '⚠ ' + t('worldNeeds', m.needs.map(n => n.name).join(', ')) }));
+      if (m.mapOff?.length) chip.append(' ', el('span', { class: 'warn-text', 'data-map-off': '', title: mapOffText(m), text: '⚠ ' + t('worldMapOffShort') }));
       if (m.needs?.length && m.upToDate) { if (m.needs.every(n => n.installed)) chip.append(' ', needsButton(m)); }
+      else if (m.mapOff?.length && m.upToDate) chip.append(' ', mapButton(m));
       else if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
       else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t(m.installed ? 'worldNewer' : 'worldNotInstalled'), onclick: () => install(m) }, el('span', { text: t(m.installed ? 'worldUpdate' : 'worldInstall') })));
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));

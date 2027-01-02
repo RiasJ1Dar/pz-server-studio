@@ -55,6 +55,16 @@ T.run(async () => {
   T.button(page, App.t('worldNeedsOn')).click();
   await T.wait('and it is turned on', () => said.at(-1) === 'enable Easy' && needs().length === 1, () => said.join());
 
+  // A mod that is on, with its map taken out of Map=
+  Object.assign(state, { mods: [mod('Lost', { maps: ['Lost'], mapOff: ['Lost'] }), mod('Plain', { maps: ['Plain'], mapOff: [] })] });
+  await T.view('settings'); await T.view('world');
+  const mapOff = () => [...page.querySelectorAll('[data-map-off]')];
+  await T.wait('a map missing from Map= is marked, without the tick', () => mapOff().length === 1 && mapOff()[0].title === App.t('worldMapOff', 'Lost', 'Lost') && [...page.querySelectorAll('.ws-mod')].map(c => c.textContent.includes('✓')).join() === 'false,true', () => page.textContent);
+  await T.shot('map-off');
+  window.__fake.worldEnable = p => { said.push('enable ' + p.modId); state.mods[0] = mod('Lost', { maps: ['Lost'] }); return { ok: true, backup: null }; };
+  T.button(page, App.t('worldMapOn')).click();
+  await T.wait('and is put back', () => said.at(-1) === 'enable Lost' && !mapOff().length, () => said.join());
+
   Object.assign(state, { reset: null, mods: [mod('Plain')] });
   await T.view('settings'); await T.view('world');
   await T.wait('nothing is offered when the world has it all', () => !lacks().length && !page.querySelector('[data-act="new-world"]') && !T.button(page, App.t('worldResetBtn')), () => page.textContent);
